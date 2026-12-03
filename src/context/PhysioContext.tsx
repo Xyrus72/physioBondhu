@@ -1,0 +1,432 @@
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import {
+  DEFAULT_THERAPIST,
+  INITIAL_EXERCISE_TEMPLATES,
+  INITIAL_PATIENTS,
+  INITIAL_SAFETY_REPORTS,
+  INITIAL_SESSIONS,
+  INITIAL_TECH_EVENTS,
+} from '../data/seedData';
+import {
+  AssignedExercisePlanItem,
+  ExerciseTemplate,
+  PatientProfile,
+  SafetyReport,
+  SessionRecord,
+  TechnicalEvent,
+  TherapistProfile,
+  UserRole,
+} from '../types/physio';
+
+interface PhysioContextValue {
+  role: UserRole | null;
+  setRole: (role: UserRole | null) => void;
+  activePatientId: string;
+  setActivePatientId: (id: string) => void;
+  activePatient: PatientProfile;
+  therapist: TherapistProfile;
+  patients: PatientProfile[];
+  templates: ExerciseTemplate[];
+  sessions: SessionRecord[];
+  safetyReports: SafetyReport[];
+  techEvents: TechnicalEvent[];
+  caregiverMode: boolean;
+  setCaregiverMode: (val: boolean) => void;
+  showEnglishSubtitles: boolean;
+  setShowEnglishSubtitles: (val: boolean) => void;
+
+  registerPatient: (input: {
+    name: string;
+    nameBn: string;
+    age: number;
+    phone: string;
+    conditionEn: string;
+    conditionBn: string;
+    caregiverName?: string;
+  }) => PatientProfile;
+
+  updatePatientPlanItem: (
+    patientId: string,
+    templateId: ExerciseTemplate['id'],
+    patch: Partial<AssignedExercisePlanItem>
+  ) => void;
+
+  updateExerciseTemplate: (
+    templateId: ExerciseTemplate['id'],
+    patch: Partial<ExerciseTemplate>
+  ) => void;
+
+  updatePatientConsent: (patientId: string, consent: boolean) => void;
+
+  recordSession: (session: Omit<SessionRecord, 'id'>) => SessionRecord;
+
+  logTechnicalEvent: (event: Omit<TechnicalEvent, 'id'>) => void;
+
+  submitSafetyReport: (params: {
+    patientId: string;
+    exerciseId: ExerciseTemplate['id'];
+    exerciseNameEn: string;
+    exerciseNameBn: string;
+    completedReps: number;
+    prescribedReps: number;
+    durationSec: number;
+    avgConfidence: number;
+    peakAngleDeg: number;
+    severity: 'mild' | 'moderate' | 'severe';
+    patientNote: string;
+    consentToSave: boolean;
+  }) => void;
+
+  resolveSafetyReport: (
+    reportId: string,
+    status: 'follow_up_scheduled' | 'cleared',
+    note: string
+  ) => void;
+
+  markSessionReviewed: (sessionId: string, note?: string) => void;
+
+  deletePatientSessionData: (patientId: string) => void;
+
+  resetDemoData: () => void;
+}
+
+const STORAGE_KEY = 'physiobondhu_state_v1';
+
+interface PersistedState {
+  patients: PatientProfile[];
+  templates: ExerciseTemplate[];
+  sessions: SessionRecord[];
+  safetyReports: SafetyReport[];
+  techEvents: TechnicalEvent[];
+}
+
+function loadInitialState(): PersistedState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as PersistedState;
+      if (parsed.patients?.length && parsed.templates?.length) {
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore corrupted storage
+  }
+  return {
+    patients: INITIAL_PATIENTS,
+    templates: INITIAL_EXERCISE_TEMPLATES,
+    sessions: INITIAL_SESSIONS,
+    safetyReports: INITIAL_SAFETY_REPORTS,
+    techEvents: INITIAL_TECH_EVENTS,
+  };
+}
+
+const PhysioContext = createContext<PhysioContextValue | null>(null);
+
+export const PhysioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const initial = loadInitialState();
+
+  const [role, setRole] = useState<UserRole | null>(null);
+  const [activePatientId, setActivePatientId] = useState<string>(initial.patients[0]?.id ?? 'PB-1042');
+  const [patients, setPatients] = useState<PatientProfile[]>(initial.patients);
+  const [templates, setTemplates] = useState<ExerciseTemplate[]>(initial.templates);
+  const [sessions, setSessions] = useState<SessionRecord[]>(initial.sessions);
+  const [safetyReports, setSafetyReports] = useState<SafetyReport[]>(initial.safetyReports);
+  const [techEvents, setTechEvents] = useState<TechnicalEvent[]>(initial.techEvents);
+  const [caregiverMode, setCaregiverMode] = useState<boolean>(false);
+  const [showEnglishSubtitles, setShowEnglishSubtitles] = useState<boolean>(true);
+
+  useEffect(() => {
+    try {
+      const payload: PersistedState = {
+        patients,
+        templates,
+        sessions,
+        safetyReports,
+        techEvents,
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [patients, templates, sessions, safetyReports, techEvents]);
+
+  const activePatient =
+    patients.find((p) => p.id === activePatientId) ?? patients[0];
+
+  const registerPatient: PhysioContextValue['registerPatient'] = (input) => {
+    const nextNum = 1104 + patients.length;
+    const newPatient: PatientProfile = {
+      id: `PB-${nextNum}`,
+      name: input.name,
+      nameBn: input.nameBn || input.name,
+      age: input.age,
+      phone: input.phone,
+      conditionEn: input.conditionEn,
+      conditionBn: input.conditionBn || input.conditionEn,
+      assignedTherapistId: DEFAULT_THERAPIST.id,
+      assignedTherapistName: DEFAULT_THERAPIST.name,
+      clinicName: DEFAULT_THERAPIST.clinicName,
+      caregiverName: input.caregiverName,
+      consentGiven: true,
+      consentDate: new Date().toISOString().slice(0, 10),
+      safetyHoldActive: false,
+      scheduledSessionsPerWeek: 5,
+      plan: templates.map((t) => ({
+        templateId: t.id,
+        enabled: true,
+        prescribedReps: 10,
+        prescribedSets: 2,
+        sessionsPerWeek: 5,
+        customStartAngle: t.movementParams.startAngle,
+        customTargetAngle: t.movementParams.targetAngle,
+        therapistNotesBn: 'চিকিৎসকের নির্দেশনা অনুযায়ী ধীরে ধীরে করুন।',
+        therapistNotesEn: 'Perform slowly per clinical protocol.',
+      })),
+    };
+    setPatients((prev) => [newPatient, ...prev]);
+    return newPatient;
+  };
+
+  const updatePatientPlanItem: PhysioContextValue['updatePatientPlanItem'] = (
+    patientId,
+    templateId,
+    patch
+  ) => {
+    setPatients((prev) =>
+      prev.map((p) => {
+        if (p.id !== patientId) return p;
+        return {
+          ...p,
+          plan: p.plan.map((item) =>
+            item.templateId === templateId ? { ...item, ...patch } : item
+          ),
+        };
+      })
+    );
+  };
+
+  const updateExerciseTemplate: PhysioContextValue['updateExerciseTemplate'] = (
+    templateId,
+    patch
+  ) => {
+    setTemplates((prev) =>
+      prev.map((t) =>
+        t.id === templateId
+          ? {
+              ...t,
+              ...patch,
+              lastApprovedDate: new Date().toISOString().slice(0, 10),
+            }
+          : t
+      )
+    );
+  };
+
+  const updatePatientConsent: PhysioContextValue['updatePatientConsent'] = (
+    patientId,
+    consent
+  ) => {
+    setPatients((prev) =>
+      prev.map((p) =>
+        p.id === patientId
+          ? {
+              ...p,
+              consentGiven: consent,
+              consentDate: new Date().toISOString().slice(0, 10),
+            }
+          : p
+      )
+    );
+  };
+
+  const recordSession: PhysioContextValue['recordSession'] = (sessionInput) => {
+    const newSession: SessionRecord = {
+      ...sessionInput,
+      id: `SES-${Date.now().toString().slice(-5)}`,
+    };
+    setSessions((prev) => [newSession, ...prev]);
+    return newSession;
+  };
+
+  const logTechnicalEvent: PhysioContextValue['logTechnicalEvent'] = (eventInput) => {
+    const newEvent: TechnicalEvent = {
+      ...eventInput,
+      id: `TEC-${Date.now().toString().slice(-5)}`,
+    };
+    setTechEvents((prev) => [newEvent, ...prev]);
+  };
+
+  const submitSafetyReport: PhysioContextValue['submitSafetyReport'] = (params) => {
+    const patient = patients.find((p) => p.id === params.patientId);
+    const patientName = patient?.name ?? 'Patient';
+    const nowIso = new Date().toISOString();
+
+    if (params.consentToSave) {
+      const sessionId = `SES-${Date.now().toString().slice(-5)}`;
+      const session: SessionRecord = {
+        id: sessionId,
+        patientId: params.patientId,
+        patientName,
+        exerciseId: params.exerciseId,
+        exerciseNameEn: params.exerciseNameEn,
+        exerciseNameBn: params.exerciseNameBn,
+        date: nowIso,
+        status: 'stopped_safety',
+        completedReps: params.completedReps,
+        prescribedReps: params.prescribedReps,
+        durationSec: params.durationSec,
+        avgConfidence: params.avgConfidence,
+        peakAngleDeg: params.peakAngleDeg,
+        discomfortReported: true,
+        discomfortSeverity: params.severity,
+        discomfortNote: params.patientNote,
+        technicalIssues: [],
+        therapistReviewed: false,
+      };
+      setSessions((prev) => [session, ...prev]);
+
+      const report: SafetyReport = {
+        id: `SAF-${Date.now().toString().slice(-5)}`,
+        sessionId,
+        patientId: params.patientId,
+        patientName,
+        exerciseNameEn: params.exerciseNameEn,
+        timestamp: nowIso,
+        severity: params.severity,
+        patientNote:
+          params.patientNote || 'Patient triggered safety pain/discomfort stop during session.',
+        consentToSave: true,
+        status: 'open',
+      };
+      setSafetyReports((prev) => [report, ...prev]);
+    }
+
+    // Require professional review before resuming assigned exercise
+    setPatients((prev) =>
+      prev.map((p) =>
+        p.id === params.patientId
+          ? {
+              ...p,
+              safetyHoldActive: true,
+              safetyHoldReason: `Pain/discomfort (${params.severity}) reported during ${params.exerciseNameEn}. Awaiting physiotherapist review.`,
+            }
+          : p
+      )
+    );
+  };
+
+  const resolveSafetyReport: PhysioContextValue['resolveSafetyReport'] = (
+    reportId,
+    status,
+    note
+  ) => {
+    const target = safetyReports.find((r) => r.id === reportId);
+    setSafetyReports((prev) =>
+      prev.map((r) =>
+        r.id === reportId
+          ? {
+              ...r,
+              status,
+              therapistResolutionNote: note,
+              resolvedAt: new Date().toISOString(),
+            }
+          : r
+      )
+    );
+
+    if (target) {
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === target.sessionId
+            ? { ...s, therapistReviewed: true, therapistReviewNote: note }
+            : s
+        )
+      );
+
+      if (status === 'cleared') {
+        setPatients((prev) =>
+          prev.map((p) =>
+            p.id === target.patientId
+              ? { ...p, safetyHoldActive: false, safetyHoldReason: undefined }
+              : p
+          )
+        );
+      }
+    }
+  };
+
+  const markSessionReviewed: PhysioContextValue['markSessionReviewed'] = (
+    sessionId,
+    note
+  ) => {
+    setSessions((prev) =>
+      prev.map((s) =>
+        s.id === sessionId
+          ? { ...s, therapistReviewed: true, therapistReviewNote: note }
+          : s
+      )
+    );
+  };
+
+  const deletePatientSessionData: PhysioContextValue['deletePatientSessionData'] = (
+    patientId
+  ) => {
+    setSessions((prev) => prev.filter((s) => s.patientId !== patientId));
+    setSafetyReports((prev) => prev.filter((r) => r.patientId !== patientId));
+    setTechEvents((prev) => prev.filter((e) => e.patientId !== patientId));
+  };
+
+  const resetDemoData = () => {
+    localStorage.removeItem(STORAGE_KEY);
+    setPatients(INITIAL_PATIENTS);
+    setTemplates(INITIAL_EXERCISE_TEMPLATES);
+    setSessions(INITIAL_SESSIONS);
+    setSafetyReports(INITIAL_SAFETY_REPORTS);
+    setTechEvents(INITIAL_TECH_EVENTS);
+    setActivePatientId(INITIAL_PATIENTS[0].id);
+  };
+
+  return (
+    <PhysioContext.Provider
+      value={{
+        role,
+        setRole,
+        activePatientId,
+        setActivePatientId,
+        activePatient,
+        therapist: DEFAULT_THERAPIST,
+        patients,
+        templates,
+        sessions,
+        safetyReports,
+        techEvents,
+        caregiverMode,
+        setCaregiverMode,
+        showEnglishSubtitles,
+        setShowEnglishSubtitles,
+        registerPatient,
+        updatePatientPlanItem,
+        updateExerciseTemplate,
+        updatePatientConsent,
+        recordSession,
+        logTechnicalEvent,
+        submitSafetyReport,
+        resolveSafetyReport,
+        markSessionReviewed,
+        deletePatientSessionData,
+        resetDemoData,
+      }}
+    >
+      {children}
+    </PhysioContext.Provider>
+  );
+};
+
+export function usePhysio() {
+  const ctx = useContext(PhysioContext);
+  if (!ctx) {
+    throw new Error('usePhysio must be used within PhysioProvider');
+  }
+  return ctx;
+}
