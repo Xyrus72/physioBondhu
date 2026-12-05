@@ -17,7 +17,8 @@ interface Props {
 }
 
 export const PrintableQrCard: React.FC<Props> = ({ defaultPatientId }) => {
-  const { patients, templates, therapist, openFromQrLink } = usePhysio();
+  const { patients, templates, therapist, openFromQrLink, language } = usePhysio();
+  const bn = language === 'bn';
 
   const [patientId, setPatientId] = useState(defaultPatientId || patients[0]?.id || 'PB-1042');
   const [selectedExId, setSelectedExId] = useState<'all' | ExerciseTemplate['id']>('all');
@@ -57,12 +58,14 @@ export const PrintableQrCard: React.FC<Props> = ({ defaultPatientId }) => {
       <div className="print:hidden space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2">
+            <h2 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2 font-bangla">
               <QrCode className="w-6 h-6 text-teal-700" />
-              Printable QR Exercise Card
+              {bn ? 'প্রিন্টেবল QR ব্যায়াম কার্ড' : 'Printable QR Exercise Card'}
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Print a clinic handout card for the patient or caregiver—scanning the QR code launches their exact assigned plan.
+            <p className="text-xs text-slate-500 mt-0.5 font-bangla">
+              {bn
+                ? 'রোগী বা কেয়ারগিভারের জন্য ক্লিনিক হ্যান্ডআউট কার্ড প্রিন্ট করুন—QR স্ক্যান করলেই নির্ধারিত ব্যায়াম চালু হবে।'
+                : 'Print a clinic handout card for the patient or caregiver—scanning the QR code launches their exact assigned plan.'}
             </p>
           </div>
 
@@ -80,9 +83,9 @@ export const PrintableQrCard: React.FC<Props> = ({ defaultPatientId }) => {
             </button>
             <button
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm cursor-pointer font-bangla"
             >
-              <Printer className="w-4 h-4" /> Print Card (প্রিন্ট করুন)
+              <Printer className="w-4 h-4" /> {bn ? 'কার্ড প্রিন্ট করুন' : 'Print Card'}
             </button>
           </div>
         </div>

@@ -329,12 +329,14 @@ export const TherapistDashboard: React.FC = () => {
               {/* Follow-up Priority Snapshot */}
               <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-bold text-slate-900">Patients Flagged for Review</h3>
+                  <h3 className="font-bold text-slate-900 font-bangla">
+                    {bn ? 'পর্যালোচনার জন্য নির্ধারিত রোগী' : 'Patients Flagged for Review'}
+                  </h3>
                   <button
                     onClick={() => setSection('followup')}
-                    className="text-xs font-bold text-teal-700 hover:underline cursor-pointer"
+                    className="text-xs font-bold text-teal-700 hover:underline cursor-pointer font-bangla"
                   >
-                    Full Queue →
+                    {bn ? 'সম্পূর্ণ তালিকা →' : 'Full Queue →'}
                   </button>
                 </div>
                 <div className="space-y-2.5">
@@ -371,12 +373,14 @@ export const TherapistDashboard: React.FC = () => {
               {/* Recent Activity */}
               <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-bold text-slate-900">Recent Home Sessions</h3>
+                  <h3 className="font-bold text-slate-900 font-bangla">
+                    {bn ? 'সাম্প্রতিক হোম সেশন' : 'Recent Home Sessions'}
+                  </h3>
                   <button
                     onClick={() => setSection('history')}
-                    className="text-xs font-bold text-teal-700 hover:underline cursor-pointer"
+                    className="text-xs font-bold text-teal-700 hover:underline cursor-pointer font-bangla"
                   >
-                    All Sessions →
+                    {bn ? 'সব সেশন →' : 'All Sessions →'}
                   </button>
                 </div>
                 <div className="space-y-2.5">
@@ -568,23 +572,41 @@ export const TherapistDashboard: React.FC = () => {
                 <button
                   key={t.id}
                   onClick={() => setSelectedTemplateId(t.id)}
-                  className={`px-4 py-2.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer transition flex items-center gap-1.5 ${
                     selectedTemplateId === t.id
-                      ? 'bg-teal-700 text-white border-teal-700'
+                      ? 'bg-teal-700 text-white border-teal-700 shadow-xs'
                       : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                   }`}
                 >
-                  {t.nameEn} ({t.nameBn})
+                  <span className="font-bangla">{bn ? t.nameBn : t.nameEn}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold ${
+                      selectedTemplateId === t.id
+                        ? 'bg-teal-600 text-teal-50'
+                        : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    {t.cameraView} • {t.difficulty}
+                  </span>
                 </button>
               ))}
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 bg-white rounded-3xl border border-slate-200 p-6 shadow-xs">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs">
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-bold text-slate-900">Approved Demonstration</h3>
-                  <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
-                    Approved {selectedTemplate.lastApprovedDate}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-bold text-slate-900 font-bangla">
+                      {bn
+                        ? `অনুমোদিত ডেমো — ${selectedTemplate.nameBn}`
+                        : `Approved Demonstration — ${selectedTemplate.nameEn}`}
+                    </h3>
+                    <p className="text-xs text-slate-500 font-bangla">
+                      {bn ? selectedTemplate.nameEn : selectedTemplate.nameBn}
+                    </p>
+                  </div>
+                  <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full font-bangla">
+                    {bn ? `অনুমোদিত ${selectedTemplate.lastApprovedDate}` : `Approved ${selectedTemplate.lastApprovedDate}`}
                   </span>
                 </div>
                 <ExerciseDemoSvg
@@ -592,26 +614,53 @@ export const TherapistDashboard: React.FC = () => {
                   startAngle={selectedTemplate.movementParams.startAngle}
                   targetAngle={selectedTemplate.movementParams.targetAngle}
                 />
-                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 text-xs text-slate-700 space-y-1">
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 text-xs text-slate-700 space-y-1.5">
+                  <div className="flex flex-wrap gap-2 pb-1">
+                    <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-900 font-bold">
+                      {bn ? 'ক্যামেরা:' : 'Camera:'} {selectedTemplate.cameraView}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">
+                      {bn ? 'কঠিনতা:' : 'Difficulty:'} {selectedTemplate.difficulty}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-teal-100 text-teal-900 font-bold">
+                      {bn ? 'জয়েন্ট:' : 'Joint:'} {selectedTemplate.movementParams.trackedJoint}
+                    </span>
+                  </div>
                   <p>
-                    <strong>Required Landmarks:</strong> {selectedTemplate.requiredLandmarks.join(', ')}
+                    <strong className="font-bangla">
+                      {bn ? 'পরিমাপকৃত তথ্য:' : 'Measured Metrics:'}
+                    </strong>{' '}
+                    <span className="font-bangla">
+                      {bn ? selectedTemplate.measuredMetricsBn : selectedTemplate.measuredMetricsEn}
+                    </span>
                   </p>
                   <p>
-                    <strong>Camera Setup (BN):</strong> <span className="font-bangla">{selectedTemplate.cameraGuideBn}</span>
+                    <strong className="font-bangla">
+                      {bn ? 'প্রয়োজনীয় ল্যান্ডমার্ক:' : 'Required Landmarks:'}
+                    </strong>{' '}
+                    {selectedTemplate.requiredLandmarks.join(', ')}
+                  </p>
+                  <p>
+                    <strong className="font-bangla">
+                      {bn ? 'ক্যামেরা সেটআপ:' : 'Camera Setup:'}
+                    </strong>{' '}
+                    <span className="font-bangla">
+                      {bn ? selectedTemplate.cameraGuideBn : selectedTemplate.cameraGuideEn}
+                    </span>
                   </p>
                 </div>
               </div>
 
               <div className="space-y-4">
-                <h3 className="font-bold text-slate-900 flex items-center gap-2">
+                <h3 className="font-bold text-slate-900 flex items-center gap-2 font-bangla">
                   <Sliders className="w-4 h-4 text-teal-700" />
-                  Movement Template Parameters
+                  {bn ? 'মুভমেন্ট টেমপ্লেট প্যারামিটার' : 'Movement Template Parameters'}
                 </h3>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-3 font-bangla">
                   <div>
                     <label className="text-xs font-bold text-slate-600 block mb-1">
-                      Start Angle (°)
+                      {bn ? 'শুরুর কোণ (°)' : 'Start Angle (°)'}
                     </label>
                     <input
                       type="number"
@@ -629,7 +678,7 @@ export const TherapistDashboard: React.FC = () => {
                   </div>
                   <div>
                     <label className="text-xs font-bold text-slate-600 block mb-1">
-                      Target Angle (°)
+                      {bn ? 'লক্ষ্য কোণ (°)' : 'Target Angle (°)'}
                     </label>
                     <input
                       type="number"
@@ -647,7 +696,47 @@ export const TherapistDashboard: React.FC = () => {
                   </div>
                   <div>
                     <label className="text-xs font-bold text-slate-600 block mb-1">
-                      High Confidence Threshold
+                      {bn ? 'কোণ সহনশীলতা (±°)' : 'Angle Tolerance (±°)'}
+                    </label>
+                    <input
+                      type="number"
+                      min={2}
+                      max={25}
+                      value={selectedTemplate.movementParams.toleranceDeg}
+                      onChange={(e) =>
+                        updateExerciseTemplate(selectedTemplate.id, {
+                          movementParams: {
+                            ...selectedTemplate.movementParams,
+                            toleranceDeg: Number(e.target.value),
+                          },
+                        })
+                      }
+                      className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-slate-600 block mb-1">
+                      {bn ? 'ধরে রাখার সময় (সেকেন্ড)' : 'Hold Duration (sec)'}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={10}
+                      value={selectedTemplate.movementParams.holdSeconds}
+                      onChange={(e) =>
+                        updateExerciseTemplate(selectedTemplate.id, {
+                          movementParams: {
+                            ...selectedTemplate.movementParams,
+                            holdSeconds: Number(e.target.value),
+                          },
+                        })
+                      }
+                      className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-slate-600 block mb-1">
+                      {bn ? 'উচ্চ কনফিডেন্স সীমা' : 'High Confidence Threshold'}
                     </label>
                     <input
                       type="number"
@@ -668,7 +757,7 @@ export const TherapistDashboard: React.FC = () => {
                   </div>
                   <div>
                     <label className="text-xs font-bold text-slate-600 block mb-1">
-                      Medium Confidence Threshold
+                      {bn ? 'মাঝারি কনফিডেন্স সীমা' : 'Medium Confidence Threshold'}
                     </label>
                     <input
                       type="number"

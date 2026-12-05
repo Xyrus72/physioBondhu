@@ -12,7 +12,20 @@ export type ConfidenceBand = 'HIGH' | 'MEDIUM' | 'LOW';
 
 export type RepPhase = 'INITIAL' | 'MOVING_UP' | 'TARGET_HOLD' | 'RETURNING';
 
-export type LandmarkName = 'Shoulder' | 'Hip' | 'Knee' | 'Ankle';
+export type LandmarkName = 'Shoulder' | 'Elbow' | 'Wrist' | 'Hip' | 'Knee' | 'Ankle';
+
+export type ExerciseId =
+  | 'sit-to-stand'
+  | 'seated-knee-extension'
+  | 'standing-knee-bend'
+  | 'shoulder-side-raise'
+  | 'shoulder-forward-raise'
+  | 'elbow-bend'
+  | 'standing-side-leg-raise'
+  | 'mini-squat'
+  | 'marching-in-place'
+  | 'straight-leg-raise'
+  | 'bridge-lying';
 
 export interface VoiceCue {
   id: string;
@@ -22,20 +35,24 @@ export interface VoiceCue {
 }
 
 export interface MovementTemplate {
-  trackedJoint: 'Knee' | 'Hip';
+  trackedJoint: 'Knee' | 'Hip' | 'Shoulder' | 'Elbow';
   startAngle: number;
   targetAngle: number;
   toleranceDeg: number;
   holdSeconds: number;
-  highConfidenceMin: number; // e.g., 0.8
-  mediumConfidenceMin: number; // e.g., 0.5
+  highConfidenceMin: number;
+  mediumConfidenceMin: number;
 }
 
 export interface ExerciseTemplate {
-  id: 'seated-knee-extension' | 'straight-leg-raise' | 'seated-marching';
+  id: ExerciseId;
   nameEn: string;
   nameBn: string;
-  category: 'Knee Rehabilitation';
+  category: string;
+  cameraView: 'Side' | 'Front' | 'Front or angled';
+  difficulty: 'Easy' | 'Medium' | 'Medium to hard';
+  measuredMetricsEn: string;
+  measuredMetricsBn: string;
   descriptionEn: string;
   descriptionBn: string;
   stepsBn: string[];
@@ -60,7 +77,7 @@ export interface ExerciseTemplate {
 }
 
 export interface AssignedExercisePlanItem {
-  templateId: ExerciseTemplate['id'];
+  templateId: ExerciseId;
   enabled: boolean;
   prescribedReps: number;
   prescribedSets: number;
@@ -103,7 +120,7 @@ export interface SessionRecord {
   id: string;
   patientId: string;
   patientName: string;
-  exerciseId: ExerciseTemplate['id'];
+  exerciseId: ExerciseId;
   exerciseNameEn: string;
   exerciseNameBn: string;
   date: string; // ISO string

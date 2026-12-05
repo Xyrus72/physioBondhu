@@ -113,7 +113,77 @@ function loadInitialState(): PersistedState {
     if (raw) {
       const parsed = JSON.parse(raw) as PersistedState;
       if (parsed.patients?.length && parsed.templates?.length) {
-        return parsed;
+        const validIds = new Set(INITIAL_EXERCISE_TEMPLATES.map((f) => f.id));
+
+        // Keep only the 11 canonical templates (migrating away legacy 'seated-marching')
+        const storedById = new Map(
+          parsed.templates
+            .filter((t) => validIds.has(t.id))
+            .map((t) => [t.id, t])
+        );
+        const mergedTemplates = INITIAL_EXERCISE_TEMPLATES.map((fresh) => {
+          const old = storedById.get(fresh.id);
+          return old
+            ? {
+                ...fresh,
+                ...old,
+                cameraView: fresh.cameraView,
+                difficulty: fresh.difficulty,
+                measuredMetricsEn: fresh.measuredMetricsEn,
+                measuredMetricsBn: fresh.measuredMetricsBn,
+              }
+            : fresh;
+        });
+
+        const mergedPatients = parsed.patients.map((p) => {
+          // Remap legacy 'seated-marching' -> 'marching-in-place' and deduplicate
+          const remapped = new Map<ExerciseTemplate['id'], AssignedExercisePlanItem>();
+          p.plan.forEach((item) => {
+            const rawId = item.templateId as string;
+            const targetId: ExerciseTemplate['id'] =
+              rawId === 'seated-marching' ? 'marching-in-place' : item.templateId;
+            if (validIds.has(targetId) && !remapped.has(targetId)) {
+              remapped.set(targetId, { ...item, templateId: targetId });
+            }
+          });
+
+          const fullPlan = mergedTemplates.map((t) => {
+            const existing = remapped.get(t.id);
+            if (existing) return existing;
+            return {
+              templateId: t.id,
+              enabled: false,
+              prescribedReps: t.difficulty === 'Easy' ? 10 : 8,
+              prescribedSets: 2,
+              sessionsPerWeek: 5,
+              customStartAngle: t.movementParams.startAngle,
+              customTargetAngle: t.movementParams.targetAngle,
+              therapistNotesBn: 'চিকিৎসকের নির্দেশনা অনুযায়ী ব্যথামুক্ত পরিসরে ধীরে করুন।',
+              therapistNotesEn: 'Perform slowly within pain-free range per clinical protocol.',
+            };
+          });
+          return { ...p, plan: fullPlan };
+        });
+
+        const mergedSessions = (parsed.sessions || []).map((s) => {
+          const rawId = s.exerciseId as string;
+          if (rawId === 'seated-marching') {
+            return {
+              ...s,
+              exerciseId: 'marching-in-place' as ExerciseTemplate['id'],
+              exerciseNameEn: 'Marching in Place',
+              exerciseNameBn: 'এক জায়গায় দাঁড়িয়ে মার্চিং',
+            };
+          }
+          return s;
+        });
+
+        return {
+          ...parsed,
+          templates: mergedTemplates,
+          patients: mergedPatients,
+          sessions: mergedSessions,
+        };
       }
     }
   } catch {
@@ -142,11 +212,7 @@ function parseHashState(): {
   const params = new URLSearchParams(queryPart || '');
   const pid = params.get('pid');
   const exParam = params.get('ex');
-  const validEx: ExerciseTemplate['id'][] = [
-    'seated-knee-extension',
-    'straight-leg-raise',
-    'seated-marching',
-  ];
+  const validEx = INITIAL_EXERCISE_TEMPLATES.map((t) => t.id);
   const ex = validEx.includes(exParam as ExerciseTemplate['id'])
     ? (exParam as ExerciseTemplate['id'])
     : null;

@@ -25,6 +25,7 @@ import {
   SafetyState,
 } from '../types/physio';
 import { playChime, speakVoiceCue, stopBanglaSpeech } from '../utils/voiceEngine';
+import { computeExercisePose } from '../utils/poseGeometry';
 import { VoiceWaveOrb } from './VoiceWaveOrb';
 
 interface Props {
@@ -276,27 +277,32 @@ export const LivePoseSession: React.FC<Props> = ({
                 const result = landmarker.detectForVideo(video, performance.now());
                 const pts = result.landmarks?.[0];
                 if (pts && pts.length > 28) {
-                  // MediaPipe indices: 12=R Shoulder, 24=R Hip, 26=R Knee, 28=R Ankle
+                  // MediaPipe indices: 12=R Shoulder, 14=R Elbow, 16=R Wrist, 24=R Hip, 26=R Knee, 28=R Ankle
                   const sh = pts[12];
+                  const el = pts[14];
+                  const wr = pts[16];
                   const hip = pts[24];
                   const knee = pts[26];
                   const ankle = pts[28];
+
+                  const isUpper =
+                    template.movementParams.trackedJoint === 'Shoulder' ||
+                    template.movementParams.trackedJoint === 'Elbow';
+
+                  const drawPts = isUpper ? [sh, el, wr, hip] : [sh, hip, knee, ankle];
                   const avgVis =
-                    ((sh.visibility ?? 0.8) +
-                      (hip.visibility ?? 0.8) +
-                      (knee.visibility ?? 0.8) +
-                      (ankle.visibility ?? 0.8)) /
-                    4;
+                    drawPts.reduce((acc, p) => acc + (p.visibility ?? 0.8), 0) / drawPts.length;
 
                   setConfidenceScore(Number(avgVis.toFixed(2)));
                   const computedAngle =
                     template.movementParams.trackedJoint === 'Knee'
                       ? calcAngleDeg(hip, knee, ankle)
+                      : template.movementParams.trackedJoint === 'Elbow'
+                      ? calcAngleDeg(sh, el, wr)
+                      : template.movementParams.trackedJoint === 'Shoulder'
+                      ? calcAngleDeg(hip, sh, el)
                       : calcAngleDeg(sh, hip, knee);
                   setCurrentAngle(computedAngle);
-
-                  // Draw skeleton overlay on canvas
-                  const drawPts = [sh, hip, knee, ankle];
                   ctx.strokeStyle = avgVis >= 0.8 ? '#2dd4bf' : avgVis >= 0.5 ? '#f59e0b' : '#94a3b8';
                   ctx.lineWidth = 6;
                   ctx.lineCap = 'round';
@@ -428,16 +434,25 @@ export const LivePoseSession: React.FC<Props> = ({
       return;
     }
 
-    // HIGH confidence: run state-based repetition state machine
-    setPeakAngle((prev) => Math.max(prev, currentAngle));
+    // HIGH confidence: run normalized state-based repetition state machine
+    // Works for both increasing (90 -> 165) and decreasing (175 -> 95) angle exercises
+    const span = targetAngle - startAngle;
+    const absSpan = Math.abs(span) || 1;
+    const progress01 = (currentAngle - startAngle) / span;
+    const tolRatio = tolerance / absSpan;
 
-    const movingThreshold = startAngle + (targetAngle - startAngle) * 0.35;
-    const targetReached = currentAngle >= targetAngle - tolerance;
-    const returnedStart = currentAngle <= startAngle + tolerance;
+    if (span >= 0) {
+      setPeakAngle((prev) => Math.max(prev, currentAngle));
+    } else {
+      setPeakAngle((prev) => Math.min(prev, currentAngle));
+    }
+
+    const targetReached = progress01 >= 1 - tolRatio;
+    const returnedStart = progress01 <= tolRatio;
 
     const phase = repPhaseRef.current;
 
-    if (phase === 'INITIAL' && currentAngle > movingThreshold) {
+    if (phase === 'INITIAL' && progress01 > 0.35) {
       repPhaseRef.current = 'MOVING_UP';
       setRepPhase('MOVING_UP');
     } else if (phase === 'MOVING_UP' && targetReached) {
@@ -445,8 +460,7 @@ export const LivePoseSession: React.FC<Props> = ({
       setRepPhase('TARGET_HOLD');
       holdStartRef.current = Date.now();
     } else if (phase === 'TARGET_HOLD') {
-      if (!targetReached && currentAngle < targetAngle - tolerance * 1.5) {
-        // Returning after hold
+      if (progress01 < 1 - tolRatio * 1.5) {
         repPhaseRef.current = 'RETURNING';
         setRepPhase('RETURNING');
       }
@@ -566,42 +580,11 @@ export const LivePoseSession: React.FC<Props> = ({
     setSessionSaved(true);
   };
 
-  // Compute simulated skeleton coords for SVG overlay when in simulator mode
-  const simSkeleton = useMemo(() => {
-    let sh = { x: 140, y: 70 };
-    let hip = { x: 150, y: 165 };
-    let knee = { x: 245, y: 165 };
-    let ankle = { x: 245, y: 260 };
-
-    if (template.id === 'seated-knee-extension') {
-      const rad = ((180 - currentAngle) * Math.PI) / 180;
-      ankle = {
-        x: knee.x + Math.cos(rad) * 95,
-        y: knee.y + Math.sin(rad) * 95,
-      };
-    } else if (template.id === 'straight-leg-raise') {
-      sh = { x: 85, y: 215 };
-      hip = { x: 175, y: 222 };
-      const rad = (currentAngle * Math.PI) / 180;
-      knee = {
-        x: hip.x + Math.cos(rad) * 90,
-        y: hip.y - Math.sin(rad) * 90,
-      };
-      ankle = {
-        x: knee.x + Math.cos(rad) * 90,
-        y: knee.y - Math.sin(rad) * 90,
-      };
-    } else {
-      const liftDeg = Math.max(0, currentAngle - startAngle);
-      const rad = (liftDeg * Math.PI) / 180;
-      knee = {
-        x: hip.x + Math.cos(rad) * 95,
-        y: hip.y - Math.sin(rad) * 95,
-      };
-      ankle = { x: knee.x - 6, y: knee.y + 92 };
-    }
-    return { sh, hip, knee, ankle };
-  }, [template.id, currentAngle, startAngle]);
+  // Compute simulated skeleton coords via shared poseGeometry for all 11 exercises
+  const simPose = useMemo(
+    () => computeExercisePose(template.id, currentAngle, startAngle, targetAngle),
+    [template.id, currentAngle, startAngle, targetAngle]
+  );
 
   const badge = STATE_BADGE[safetyState];
   const skeletonStroke =
@@ -622,9 +605,9 @@ export const LivePoseSession: React.FC<Props> = ({
                 stopBanglaSpeech();
                 onBackToDemo();
               }}
-              className="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold cursor-pointer"
+              className="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold cursor-pointer font-bangla"
             >
-              ← ডেমো দেখুন
+              ← {bn ? 'ডেমো দেখুন' : 'Back to Demo'}
             </button>
           )}
           <button
@@ -632,9 +615,9 @@ export const LivePoseSession: React.FC<Props> = ({
               stopBanglaSpeech();
               onExit();
             }}
-            className="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100 text-xs font-bold cursor-pointer"
+            className="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100 text-xs font-bold cursor-pointer font-bangla"
           >
-            ← সব ব্যায়াম
+            ← {bn ? 'সব ব্যায়াম' : 'All Exercises'}
           </button>
           <div>
             <h2 className="text-lg font-bold text-slate-900 font-bangla">
@@ -648,9 +631,9 @@ export const LivePoseSession: React.FC<Props> = ({
 
         <div className="flex items-center gap-2.5">
           <span
-            className={`px-3 py-1.5 rounded-full text-xs font-bold border ${badge.cls}`}
+            className={`px-3 py-1.5 rounded-full text-xs font-bold border font-bangla ${badge.cls}`}
           >
-            {badge.labelBn} {showEnglishSubtitles ? `(${badge.labelEn})` : ''}
+            {bn ? badge.labelBn : badge.labelEn}
           </span>
 
           <button
@@ -762,75 +745,76 @@ export const LivePoseSession: React.FC<Props> = ({
                   strokeDasharray="8 6"
                 />
 
-                {/* Prop */}
-                {template.id === 'straight-leg-raise' ? (
-                  <rect x="65" y="232" width="290" height="12" rx="6" fill="#334155" />
-                ) : (
-                  <g stroke="#334155" strokeWidth="6" strokeLinecap="round">
-                    <line x1="120" y1="85" x2="120" y2="178" />
-                    <line x1="120" y1="178" x2="235" y2="178" />
-                    <line x1="130" y1="178" x2="130" y2="265" />
-                    <line x1="225" y1="178" x2="225" y2="265" />
-                  </g>
-                )}
-
-                {/* Skeleton Overlay */}
+                {/* Prop & Skeleton Overlay (320x220 pose scaled cleanly into 420x315) */}
                 <g
                   opacity={confidenceBand === 'LOW' ? 0.35 : 1}
-                  transform={simDistanceOk ? '' : 'translate(-45, -20) scale(1.22)'}
+                  transform={
+                    simDistanceOk
+                      ? 'translate(10, 12) scale(1.25)'
+                      : 'translate(-25, -8) scale(1.48)'
+                  }
                 >
+                  <line x1="25" y1="196" x2="295" y2="196" stroke="#334155" strokeWidth="2" />
+                  {simPose.propType === 'mat' && (
+                    <rect x="45" y="172" width="235" height="10" rx="5" fill="#334155" />
+                  )}
+                  {simPose.propType === 'chair-sit' && (
+                    <g stroke="#334155" strokeWidth="5" strokeLinecap="round">
+                      <line x1="88" y1="68" x2="88" y2="132" />
+                      <line x1="88" y1="132" x2="170" y2="132" />
+                      <line x1="96" y1="132" x2="96" y2="195" />
+                      <line x1="162" y1="132" x2="162" y2="195" />
+                    </g>
+                  )}
+                  {simPose.propType === 'chair-support' && (
+                    <g stroke="#334155" strokeWidth="4" strokeLinecap="round">
+                      <line x1="215" y1="95" x2="215" y2="195" />
+                      <line x1="215" y1="132" x2="255" y2="132" />
+                      <line x1="255" y1="132" x2="255" y2="195" />
+                    </g>
+                  )}
+
                   <circle
-                    cx={template.id === 'straight-leg-raise' ? simSkeleton.sh.x - 22 : simSkeleton.sh.x}
-                    cy={template.id === 'straight-leg-raise' ? simSkeleton.sh.y - 6 : simSkeleton.sh.y - 24}
-                    r="16"
+                    cx={simPose.head.x}
+                    cy={simPose.head.y}
+                    r="12"
                     fill="#0f766e"
                     stroke={skeletonStroke}
-                    strokeWidth="2.5"
+                    strokeWidth="2.2"
                   />
-                  <g stroke={skeletonStroke} strokeWidth="9" strokeLinecap="round">
+
+                  {simPose.segments.map((seg, i) => (
                     <line
-                      x1={simSkeleton.sh.x}
-                      y1={simSkeleton.sh.y}
-                      x2={simSkeleton.hip.x}
-                      y2={simSkeleton.hip.y}
+                      key={i}
+                      x1={seg.from.x}
+                      y1={seg.from.y}
+                      x2={seg.to.x}
+                      y2={seg.to.y}
+                      stroke={seg.width ? '#475569' : skeletonStroke}
+                      strokeWidth={seg.width || 7}
+                      strokeLinecap="round"
                     />
-                    <line
-                      x1={simSkeleton.hip.x}
-                      y1={simSkeleton.hip.y}
-                      x2={simSkeleton.knee.x}
-                      y2={simSkeleton.knee.y}
-                    />
-                    <line
-                      x1={simSkeleton.knee.x}
-                      y1={simSkeleton.knee.y}
-                      x2={simSkeleton.ankle.x}
-                      y2={simSkeleton.ankle.y}
-                    />
-                  </g>
-                  {[
-                    { pt: simSkeleton.sh, name: 'Shoulder' },
-                    { pt: simSkeleton.hip, name: 'Hip' },
-                    { pt: simSkeleton.knee, name: 'Knee' },
-                    { pt: simSkeleton.ankle, name: 'Ankle' },
-                  ].map(({ pt, name }) => (
-                    <g key={name}>
+                  ))}
+
+                  {simPose.landmarks.map(({ pt, label }) => (
+                    <g key={label}>
                       <circle
                         cx={pt.x}
                         cy={pt.y}
-                        r="8"
+                        r="6.5"
                         fill="#0f172a"
                         stroke={skeletonStroke}
-                        strokeWidth="3.5"
+                        strokeWidth="3"
                       />
                       <text
                         x={pt.x}
-                        y={pt.y - 14}
+                        y={pt.y - 11}
                         textAnchor="middle"
                         fill="#e2e8f0"
-                        fontSize="11"
+                        fontSize="9.5"
                         fontWeight="600"
                       >
-                        {name}
+                        {label}
                       </text>
                     </g>
                   ))}
@@ -990,8 +974,8 @@ export const LivePoseSession: React.FC<Props> = ({
           {/* Rep Counter Card */}
           <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Repetition Counter (পুনরাবৃত্তি)
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 font-bangla">
+                {bn ? 'পুনরাবৃত্তি গণনা (Reps)' : 'Repetition Counter'}
               </span>
               <span className="text-xs font-mono font-semibold text-slate-500">
                 {Math.floor(elapsedSec / 60)}:{String(elapsedSec % 60).padStart(2, '0')}
@@ -1000,8 +984,8 @@ export const LivePoseSession: React.FC<Props> = ({
 
             <div className="flex items-baseline gap-2 mb-3">
               <span className="text-5xl font-extrabold text-teal-700">{completedReps}</span>
-              <span className="text-xl font-semibold text-slate-400">
-                / {planItem.prescribedReps} টি
+              <span className="text-xl font-semibold text-slate-400 font-bangla">
+                / {planItem.prescribedReps} {bn ? 'টি' : 'reps'}
               </span>
             </div>
 
@@ -1043,21 +1027,31 @@ export const LivePoseSession: React.FC<Props> = ({
               )}
               <div>
                 <p className="text-sm font-bold font-bangla">
-                  {confidenceBand === 'HIGH'
-                    ? 'উচ্চ নিশ্চয়তা — এআই নির্দেশনা সক্রিয়'
-                    : confidenceBand === 'MEDIUM'
-                    ? 'মাঝারি নিশ্চয়তা — ক্যামেরা সামঞ্জস্য করুন'
-                    : 'নিম্ন নিশ্চয়তা — বিশ্লেষণ সাময়িকভাবে স্থগিত'}
-                </p>
-                {showEnglishSubtitles && (
-                  <p className="text-xs opacity-85 mt-0.5">
-                    {confidenceBand === 'HIGH'
-                      ? 'High confidence: Rep counting & approved Bangla cues active.'
+                  {bn
+                    ? confidenceBand === 'HIGH'
+                      ? 'উচ্চ নিশ্চয়তা — এআই নির্দেশনা সক্রিয়'
                       : confidenceBand === 'MEDIUM'
-                      ? 'Medium confidence: Rep counting paused until phone position improves.'
-                      : 'Low confidence: Analysis paused. No corrective coaching will be given.'}
-                  </p>
-                )}
+                      ? 'মাঝারি নিশ্চয়তা — ক্যামেরা সামঞ্জস্য করুন'
+                      : 'নিম্ন নিশ্চয়তা — বিশ্লেষণ সাময়িকভাবে স্থগিত'
+                    : confidenceBand === 'HIGH'
+                    ? 'High Confidence — AI Guidance Active'
+                    : confidenceBand === 'MEDIUM'
+                    ? 'Medium Confidence — Adjust Camera'
+                    : 'Low Confidence — Analysis Paused'}
+                </p>
+                <p className="text-xs opacity-85 mt-0.5 font-bangla">
+                  {bn
+                    ? confidenceBand === 'HIGH'
+                      ? 'সঠিকভাবে মুভমেন্ট শনাক্ত হচ্ছে।'
+                      : confidenceBand === 'MEDIUM'
+                      ? 'সঠিক পজিশনিং না পাওয়া পর্যন্ত গণনা স্থগিত।'
+                      : 'অস্পষ্ট দৃশ্য—ভুল নির্দেশনা এড়াতে বিশ্লেষণ বন্ধ আছে।'
+                    : confidenceBand === 'HIGH'
+                    ? 'Rep counting & approved voice cues active.'
+                    : confidenceBand === 'MEDIUM'
+                    ? 'Rep counting paused until phone position improves.'
+                    : 'Analysis paused. No corrective coaching will be given.'}
+                </p>
               </div>
             </div>
           </div>
@@ -1066,20 +1060,22 @@ export const LivePoseSession: React.FC<Props> = ({
           {safetyState === 'READY' && (
             <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4 shadow-sm">
               <h3 className="font-bold text-slate-900 font-bangla text-lg">
-                ধাপ ১: আজকের অবস্থা ও ক্যামেরা পজিশনিং
+                {bn ? 'ধাপ ১: আজকের অবস্থা ও ক্যামেরা পজিশনিং' : 'Step 1: Comfort Check & Camera Setup'}
               </h3>
 
               {/* Pre-session Comfort Check-in */}
               <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
                 <p className="text-xs font-bold text-slate-700 font-bangla">
-                  শুরুর আগে: এখন আপনার হাঁটুতে কেমন ব্যথা অনুভব করছেন?
+                  {bn
+                    ? 'শুরুর আগে: এখন আপনার জয়েন্টে কেমন ব্যথা অনুভব করছেন?'
+                    : 'Before starting: How much pain do you feel right now?'}
                 </p>
                 <div className="grid grid-cols-4 gap-1.5 text-[11px] font-bangla font-bold">
                   {[
-                    { val: 0, label: '০ নেই', cls: 'emerald' },
-                    { val: 2, label: '২ হালকা', cls: 'teal' },
-                    { val: 5, label: '৫ মাঝারি', cls: 'amber' },
-                    { val: 8, label: '৮ তীব্র', cls: 'red' },
+                    { val: 0, labelBn: '০ নেই', labelEn: '0 None', cls: 'emerald' },
+                    { val: 2, labelBn: '২ হালকা', labelEn: '2 Mild', cls: 'teal' },
+                    { val: 5, labelBn: '৫ মাঝারি', labelEn: '5 Mod', cls: 'amber' },
+                    { val: 8, labelBn: '৮ তীব্র', labelEn: '8 Severe', cls: 'red' },
                   ].map((opt) => (
                     <button
                       key={opt.val}
@@ -1095,35 +1091,46 @@ export const LivePoseSession: React.FC<Props> = ({
                           : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                       }`}
                     >
-                      {opt.label}
+                      {bn ? opt.labelBn : opt.labelEn}
                     </button>
                   ))}
                 </div>
                 {preSessionPain >= 7 && (
                   <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-900 font-bangla">
-                    তীব্র ব্যথা থাকলে আজ ব্যায়াম শুরু করবেন না। অনুগ্রহ করে বিশ্রাম নিন এবং আপনার ফিজিওথেরাপিস্ট ({activePatient.assignedTherapistName})-কে জানান।
+                    {bn
+                      ? `তীব্র ব্যথা থাকলে আজ ব্যায়াম শুরু করবেন না। অনুগ্রহ করে বিশ্রাম নিন এবং আপনার ফিজিওথেরাপিস্ট (${activePatient.assignedTherapistName})-কে জানান।`
+                      : `Do not start exercise with severe pain. Please rest and contact ${activePatient.assignedTherapistName}.`}
                   </div>
                 )}
               </div>
 
-              <p className="text-sm text-slate-600 font-bangla">{template.cameraGuideBn}</p>
+              <p className="text-sm text-slate-600 font-bangla">
+                {bn ? template.cameraGuideBn : template.cameraGuideEn}
+              </p>
               {caregiverMode && (
                 <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900 font-bangla">
-                  <strong>সহায়ক নির্দেশনা (Caregiver):</strong> রোগীর পাশে ৪–৫ ফুট দূরে চেয়ার বা টেবিলের উপর ফোন স্থির করে রাখুন।
+                  <strong>{bn ? 'সহায়ক নির্দেশনা:' : 'Caregiver Tip:'}</strong>{' '}
+                  {bn
+                    ? 'রোগীর পাশে ৪–৫ ফুট দূরে চেয়ার বা টেবিলের উপর ফোন স্থির করে রাখুন।'
+                    : 'Place the phone steadily 4–5 feet away on a chair or table.'}
                 </div>
               )}
               <button
                 onClick={handleStartCameraCheck}
                 disabled={preSessionPain >= 7}
-                className={`w-full py-4 rounded-2xl font-bold text-base transition ${
+                className={`w-full py-4 rounded-2xl font-bold text-base transition font-bangla ${
                   preSessionPain >= 7
                     ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
                     : 'bg-teal-700 hover:bg-teal-800 text-white shadow-md cursor-pointer'
                 }`}
               >
                 {preSessionPain >= 7
-                  ? 'তীব্র ব্যথার কারণে ব্যায়াম স্থগিত (বিশ্রাম নিন)'
-                  : 'ক্যামেরা যাচাই শুরু করুন (Camera Check)'}
+                  ? bn
+                    ? 'তীব্র ব্যথার কারণে ব্যায়াম স্থগিত (বিশ্রাম নিন)'
+                    : 'Session Blocked Due to Severe Pain (Rest)'
+                  : bn
+                  ? 'ক্যামেরা যাচাই শুরু করুন'
+                  : 'Start Camera Check'}
               </button>
             </div>
           )}
@@ -1131,25 +1138,35 @@ export const LivePoseSession: React.FC<Props> = ({
           {safetyState === 'CAMERA_CHECK' && (
             <div className="bg-white rounded-3xl border border-sky-200 p-5 space-y-4 shadow-sm">
               <h3 className="font-bold text-slate-900 font-bangla text-lg">
-                ক্যামেরা ও দৃশ্যমানতা পরীক্ষা
+                {bn ? 'ক্যামেরা ও দৃশ্যমানতা পরীক্ষা' : 'Camera & Visibility Check'}
               </h3>
               <ul className="space-y-2 text-sm">
                 <li className="flex items-center justify-between">
-                  <span className="font-bangla">শরীরের ল্যান্ডমার্ক (Hip, Knee, Ankle)</span>
+                  <span className="font-bangla">
+                    {bn ? 'শরীরের ল্যান্ডমার্ক' : 'Required Landmarks'} ({template.requiredLandmarks.join(', ')})
+                  </span>
                   <span className={confidenceScore >= 0.5 ? 'text-emerald-600 font-bold' : 'text-red-600 font-bold'}>
-                    {confidenceScore >= 0.5 ? '✓ দৃশ্যমান' : '✕ অস্পষ্ট'}
+                    {confidenceScore >= 0.5 ? (bn ? '✓ দৃশ্যমান' : '✓ Visible') : bn ? '✕ অস্পষ্ট' : '✕ Unclear'}
                   </span>
                 </li>
                 <li className="flex items-center justify-between">
-                  <span className="font-bangla">ক্যামেরা দূরত্ব ও কোণ</span>
+                  <span className="font-bangla">
+                    {bn ? 'ক্যামেরা দূরত্ব ও কোণ' : 'Camera Distance & Angle'}
+                  </span>
                   <span className={simDistanceOk && simOrientationOk ? 'text-emerald-600 font-bold' : 'text-amber-600 font-bold'}>
-                    {simDistanceOk && simOrientationOk ? '✓ সঠিক' : '⚠ ফোনটি একটু পিছনে নিন'}
+                    {simDistanceOk && simOrientationOk
+                      ? bn
+                        ? '✓ সঠিক'
+                        : '✓ Good'
+                      : bn
+                      ? '⚠ ফোনটি একটু পিছনে নিন'
+                      : '⚠ Move phone back'}
                   </span>
                 </li>
                 <li className="flex items-center justify-between">
-                  <span className="font-bangla">পর্যাপ্ত আলো</span>
+                  <span className="font-bangla">{bn ? 'পর্যাপ্ত আলো' : 'Lighting'}</span>
                   <span className={simLightingOk ? 'text-emerald-600 font-bold' : 'text-amber-600 font-bold'}>
-                    {simLightingOk ? '✓ পর্যাপ্ত' : '⚠ আলো কম'}
+                    {simLightingOk ? (bn ? '✓ পর্যাপ্ত' : '✓ Good') : bn ? '⚠ আলো কম' : '⚠ Low light'}
                   </span>
                 </li>
               </ul>
@@ -1157,33 +1174,37 @@ export const LivePoseSession: React.FC<Props> = ({
               <button
                 onClick={handleBeginMonitoring}
                 disabled={!cameraChecksPassed}
-                className={`w-full py-4 rounded-2xl font-bold text-base transition ${
+                className={`w-full py-4 rounded-2xl font-bold text-base transition font-bangla ${
                   cameraChecksPassed
                     ? 'bg-teal-700 hover:bg-teal-800 text-white shadow-md cursor-pointer'
                     : 'bg-slate-200 text-slate-500 cursor-not-allowed'
                 }`}
               >
                 {cameraChecksPassed
-                  ? 'ব্যায়াম শুরু করুন (Start Exercise)'
-                  : 'ক্যামেরা ঠিক না হওয়া পর্যন্ত অপেক্ষা করুন'}
+                  ? bn
+                    ? 'ব্যায়াম শুরু করুন'
+                    : 'Start Exercise'
+                  : bn
+                  ? 'ক্যামেরা ঠিক না হওয়া পর্যন্ত অপেক্ষা করুন'
+                  : 'Waiting for Camera Check to Pass'}
               </button>
             </div>
           )}
 
           {(safetyState === 'MONITORING' || safetyState === 'PAUSED') && (
             <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-3 shadow-sm">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3 font-bangla">
                 <button
                   onClick={handleTogglePause}
                   className="py-3.5 px-4 rounded-2xl border-2 border-slate-200 hover:bg-slate-50 font-bold text-slate-800 flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {safetyState === 'MONITORING' ? (
                     <>
-                      <Pause className="w-5 h-5" /> বিরতি নিন
+                      <Pause className="w-5 h-5" /> {bn ? 'বিরতি নিন' : 'Pause'}
                     </>
                   ) : (
                     <>
-                      <Play className="w-5 h-5 text-teal-600" /> আবার শুরু
+                      <Play className="w-5 h-5 text-teal-600" /> {bn ? 'আবার শুরু' : 'Resume'}
                     </>
                   )}
                 </button>
@@ -1195,7 +1216,7 @@ export const LivePoseSession: React.FC<Props> = ({
                   }}
                   className="py-3.5 px-4 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white font-bold flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <CheckCircle2 className="w-5 h-5" /> শেষ করুন
+                  <CheckCircle2 className="w-5 h-5" /> {bn ? 'শেষ করুন' : 'Finish'}
                 </button>
               </div>
             </div>
@@ -1207,42 +1228,44 @@ export const LivePoseSession: React.FC<Props> = ({
                 <CheckCircle2 className="w-8 h-8 text-emerald-600 shrink-0" />
                 <div>
                   <h3 className="font-bold text-emerald-950 font-bangla text-lg">
-                    সেশন সম্পন্ন হয়েছে!
+                    {bn ? 'সেশন সম্পন্ন হয়েছে!' : 'Session Complete!'}
                   </h3>
                   <p className="text-xs text-emerald-800">
                     {completedReps} / {planItem.prescribedReps} reps recorded • Peak {peakAngle}°
                   </p>
                 </div>
               </div>
-              <p className="text-xs text-emerald-800 bg-white/70 p-2.5 rounded-xl">
-                নোট: এই তথ্য শুধুমাত্র আপনার ব্যায়ামে অংশগ্রহণের রেকর্ড—ক্লিনিক্যাল সুস্থতার চূড়ান্ত প্রমাণ নয়।
+              <p className="text-xs text-emerald-800 bg-white/70 p-2.5 rounded-xl font-bangla">
+                {bn
+                  ? 'নোট: এই তথ্য শুধুমাত্র আপনার ব্যায়ামে অংশগ্রহণের রেকর্ড—ক্লিনিক্যাল সুস্থতার চূড়ান্ত প্রমাণ নয়।'
+                  : 'Note: This records exercise participation, not clinical proof of recovery.'}
               </p>
               {!sessionSaved ? (
                 <button
                   onClick={handleSaveCompletedSession}
-                  className="w-full py-3.5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold cursor-pointer"
+                  className="w-full py-3.5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold cursor-pointer font-bangla"
                 >
-                  থেরাপিস্টের জন্য সেভ করুন (Save Session)
+                  {bn ? 'থেরাপিস্টের জন্য সেভ করুন' : 'Save Session for Therapist'}
                 </button>
               ) : (
                 <div className="space-y-2.5">
-                  <div className="p-2.5 rounded-xl bg-white border border-emerald-200 text-xs font-bold text-emerald-800 text-center">
-                    ✓ সেশন সফলভাবে সেভ হয়েছে!
+                  <div className="p-2.5 rounded-xl bg-white border border-emerald-200 text-xs font-bold text-emerald-800 text-center font-bangla">
+                    ✓ {bn ? 'সেশন সফলভাবে সেভ হয়েছে!' : 'Session saved successfully!'}
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-2 font-bangla">
                     {onViewHistory && (
                       <button
                         onClick={onViewHistory}
                         className="py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs cursor-pointer"
                       >
-                        ইতিহাস দেখুন
+                        {bn ? 'ইতিহাস দেখুন' : 'View History'}
                       </button>
                     )}
                     <button
                       onClick={onExit}
                       className="py-3 rounded-xl border border-emerald-300 bg-white hover:bg-emerald-100 text-emerald-900 font-bold text-xs cursor-pointer"
                     >
-                      ব্যায়াম তালিকায় ফিরুন
+                      {bn ? 'ব্যায়াম তালিকায় ফিরুন' : 'Back to Exercises'}
                     </button>
                   </div>
                 </div>
@@ -1256,10 +1279,12 @@ export const LivePoseSession: React.FC<Props> = ({
                 <ShieldAlert className="w-7 h-7 text-red-600 shrink-0 mt-0.5" />
                 <div>
                   <h3 className="font-bold text-red-900 font-bangla text-lg">
-                    ব্যায়াম নিরাপদভাবে বন্ধ করা হয়েছে
+                    {bn ? 'ব্যায়াম নিরাপদভাবে বন্ধ করা হয়েছে' : 'Exercise Safely Stopped'}
                   </h3>
                   <p className="text-xs text-red-800 mt-1 font-bangla">
-                    অনুগ্রহ করে ব্যায়াম চালিয়ে যাবেন না। আপনার ফিজিওথেরাপিস্ট ({activePatient.assignedTherapistName})-এর সাথে যোগাযোগ করুন।
+                    {bn
+                      ? `অনুগ্রহ করে ব্যায়াম চালিয়ে যাবেন না। আপনার ফিজিওথেরাপিস্ট (${activePatient.assignedTherapistName})-এর সাথে যোগাযোগ করুন।`
+                      : `Please do not continue exercising. Contact your physiotherapist (${activePatient.assignedTherapistName}).`}
                   </p>
                 </div>
               </div>
@@ -1267,8 +1292,8 @@ export const LivePoseSession: React.FC<Props> = ({
               {!safetySubmitted ? (
                 <div className="space-y-3 bg-white p-4 rounded-2xl border border-red-200">
                   <div>
-                    <label className="text-xs font-bold text-slate-700 block mb-1.5">
-                      অস্বস্তির মাত্রা (Discomfort Level)
+                    <label className="text-xs font-bold text-slate-700 block mb-1.5 font-bangla">
+                      {bn ? 'অস্বস্তির মাত্রা' : 'Discomfort Level'}
                     </label>
                     <div className="grid grid-cols-3 gap-2">
                       {(['mild', 'moderate', 'severe'] as const).map((sev) => (
@@ -1287,43 +1312,49 @@ export const LivePoseSession: React.FC<Props> = ({
                     </div>
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-slate-700 block mb-1">
-                      সংক্ষিপ্ত বিবরণ (ঐচ্ছিক)
+                    <label className="text-xs font-bold text-slate-700 block mb-1 font-bangla">
+                      {bn ? 'সংক্ষিপ্ত বিবরণ (ঐচ্ছিক)' : 'Brief Note (Optional)'}
                     </label>
                     <textarea
                       rows={2}
                       value={discomfortNote}
                       onChange={(e) => setDiscomfortNote(e.target.value)}
-                      placeholder="কোথায় ব্যথা বা টান অনুভব করছেন?"
-                      className="w-full rounded-xl border border-slate-200 p-2.5 text-sm"
+                      placeholder={
+                        bn ? 'কোথায় ব্যথা বা টান অনুভব করছেন?' : 'Where did you feel discomfort?'
+                      }
+                      className="w-full rounded-xl border border-slate-200 p-2.5 text-sm font-bangla"
                     />
                   </div>
-                  <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer font-bangla">
                     <input
                       type="checkbox"
                       checked={consentToSave}
                       onChange={(e) => setConsentToSave(e.target.checked)}
                       className="accent-red-600"
                     />
-                    আমি সম্মতি দিচ্ছি যে এই তথ্যটি আমার থেরাপিস্টকে জানানো হোক।
+                    {bn
+                      ? 'আমি সম্মতি দিচ্ছি যে এই তথ্যটি আমার থেরাপিস্টকে জানানো হোক।'
+                      : 'I consent to share this report with my physiotherapist.'}
                   </label>
                   <button
                     onClick={handleSaveSafetyReport}
-                    className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm cursor-pointer"
+                    className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm cursor-pointer font-bangla"
                   >
-                    রিপোর্ট পাঠান ও থামুন (Submit Safety Event)
+                    {bn ? 'রিপোর্ট পাঠান ও থামুন' : 'Submit Safety Event & Stop'}
                   </button>
                 </div>
               ) : (
                 <div className="space-y-3">
                   <div className="p-3 rounded-xl bg-white border border-red-200 text-sm text-red-900 font-bangla">
-                    থেরাপিস্ট ড্যাশবোর্ডে নিরাপত্তা বার্তা পাঠানো হয়েছে। থেরাপিস্ট পর্যালোচনা না করা পর্যন্ত এই ব্যায়াম স্থগিত থাকবে।
+                    {bn
+                      ? 'থেরাপিস্ট ড্যাশবোর্ডে নিরাপত্তা বার্তা পাঠানো হয়েছে। থেরাপিস্ট পর্যালোচনা না করা পর্যন্ত এই ব্যায়াম স্থগিত থাকবে।'
+                      : 'Safety report sent to therapist dashboard. Exercise remains paused until therapist review.'}
                   </div>
                   <button
                     onClick={onExit}
-                    className="w-full py-3 rounded-xl bg-slate-900 text-white font-bold text-sm cursor-pointer"
+                    className="w-full py-3 rounded-xl bg-slate-900 text-white font-bold text-sm cursor-pointer font-bangla"
                   >
-                    হোমে ফিরে যান
+                    {bn ? 'হোমে ফিরে যান' : 'Return Home'}
                   </button>
                 </div>
               )}
@@ -1337,7 +1368,9 @@ export const LivePoseSession: React.FC<Props> = ({
               className="w-full py-4 px-5 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-base shadow-md flex items-center justify-center gap-2.5 cursor-pointer transition"
             >
               <AlertOctagon className="w-6 h-6" />
-              <span className="font-bangla">ব্যথা বা অস্বস্তি হচ্ছে — এখনই থামান</span>
+              <span className="font-bangla">
+                {bn ? 'ব্যথা বা অস্বস্তি হচ্ছে — এখনই থামান' : 'Pain or Discomfort — Stop Now'}
+              </span>
             </button>
           )}
 
