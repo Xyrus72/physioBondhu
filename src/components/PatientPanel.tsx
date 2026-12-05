@@ -11,7 +11,6 @@ import {
   HeartHandshake,
   History,
   Lock,
-  Mic,
   Play,
   ShieldCheck,
   Trash2,
@@ -258,18 +257,6 @@ export const PatientPanel: React.FC = () => {
         )}
       </header>
 
-      {/* Round Sine-Wave AI Voice Assistant Orb */}
-      {!selectedTemplate && (
-        <VoiceWaveOrb
-          promptText={orbPromptText}
-          language={language}
-          titleBn="ফিজিওবন্ধু এআই ভয়েস অ্যাসিস্ট্যান্ট"
-          titleEn="PhysioBondhu AI Voice Assistant"
-          subtitleBn="আপনার আজকের ব্যায়ামের নির্দেশনা শুনতে গোল সাইন-ওয়েভ বাটনে চাপ দিন"
-          subtitleEn="Tap the circular sine-wave orb to hear today's rehabilitation guidance"
-        />
-      )}
-
       {/* Navigation Tabs */}
       <div className="grid grid-cols-3 gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm">
         <button
@@ -308,20 +295,6 @@ export const PatientPanel: React.FC = () => {
           <ShieldCheck className="w-4 h-4" />
           <span className="font-bangla">{bn ? 'নিরাপত্তা ও সম্মতি' : 'Privacy & Consent'}</span>
         </button>
-      </div>
-
-      {/* Centered Mic Button in the Middle of the Patient Panel (UI Placeholder) */}
-      <div className="flex flex-col items-center justify-center py-2">
-        <button
-          type="button"
-          aria-label={bn ? 'মাইক্রোফোন বাটন' : 'Microphone button'}
-          className="w-16 h-16 rounded-full bg-teal-700 hover:bg-teal-800 text-white shadow-lg ring-4 ring-teal-500/25 flex items-center justify-center cursor-pointer transition transform hover:scale-105"
-        >
-          <Mic className="w-7 h-7" />
-        </button>
-        <span className="text-xs font-bold text-slate-500 font-bangla mt-2">
-          {bn ? 'মাইক্রোফোন' : 'Mic'}
-        </span>
       </div>
 
       {/* Tab 1: Exercises List OR Demonstration View */}
@@ -789,6 +762,22 @@ export const PatientPanel: React.FC = () => {
           </div>
         </div>
       )}
+      {/* Round Sine-Wave AI Voice Assistant (Below Middle / Centered) */}
+      {!selectedTemplate && (
+        <div className="pt-2 flex justify-center">
+          <div className="w-full max-w-2xl">
+            <VoiceWaveOrb
+              promptText={orbPromptText}
+              language={language}
+              titleBn="ফিজিওবন্ধু এআই ভয়েস অ্যাসিস্ট্যান্ট"
+              titleEn="PhysioBondhu AI Voice Assistant"
+              subtitleBn="আপনার আজকের ব্যায়ামের নির্দেশনা শুনতে গোল সাইন-ওয়েভ বাটনে চাপ দিন"
+              subtitleEn="Tap the circular sine-wave orb to hear today's rehabilitation guidance"
+            />
+          </div>
+        </div>
+      )}
+
       <PatientChatbot />
     </div>
   );
