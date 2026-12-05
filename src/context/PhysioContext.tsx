@@ -33,6 +33,9 @@ interface PhysioContextValue {
   techEvents: TechnicalEvent[];
   caregiverMode: boolean;
   setCaregiverMode: (val: boolean) => void;
+  language: 'bn' | 'en';
+  setLanguage: (lang: 'bn' | 'en') => void;
+  toggleLanguage: () => void;
   showEnglishSubtitles: boolean;
   setShowEnglishSubtitles: (val: boolean) => void;
   deepLinkExerciseId: ExerciseTemplate['id'] | null;
@@ -216,7 +219,37 @@ export const PhysioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [safetyReports, setSafetyReports] = useState<SafetyReport[]>(initial.safetyReports);
   const [techEvents, setTechEvents] = useState<TechnicalEvent[]>(initial.techEvents);
   const [caregiverMode, setCaregiverMode] = useState<boolean>(false);
+  const [language, setLanguageState] = useState<'bn' | 'en'>(() => {
+    try {
+      const saved = localStorage.getItem('physiobondhu_lang_v1');
+      if (saved === 'en' || saved === 'bn') return saved;
+    } catch {
+      // ignore
+    }
+    return 'bn';
+  });
   const [showEnglishSubtitles, setShowEnglishSubtitles] = useState<boolean>(true);
+
+  const setLanguage = useCallback((lang: 'bn' | 'en') => {
+    setLanguageState(lang);
+    try {
+      localStorage.setItem('physiobondhu_lang_v1', lang);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const toggleLanguage = useCallback(() => {
+    setLanguageState((prev) => {
+      const next = prev === 'bn' ? 'en' : 'bn';
+      try {
+        localStorage.setItem('physiobondhu_lang_v1', next);
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     try {
@@ -485,6 +518,9 @@ export const PhysioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         techEvents,
         caregiverMode,
         setCaregiverMode,
+        language,
+        setLanguage,
+        toggleLanguage,
         showEnglishSubtitles,
         setShowEnglishSubtitles,
         deepLinkExerciseId,

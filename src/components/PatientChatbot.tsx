@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { usePhysio } from '../context/PhysioContext';
-import { speakBanglaCue } from '../utils/voiceEngine';
+import { speakVoiceCue } from '../utils/voiceEngine';
 
 interface ChatMessage {
   id: string;
@@ -50,7 +50,8 @@ const QUICK_PROMPTS = [
 ];
 
 export const PatientChatbot: React.FC = () => {
-  const { activePatient, templates, sessions, showEnglishSubtitles } = usePhysio();
+  const { activePatient, templates, sessions, language } = usePhysio();
+  const bn = language === 'bn';
 
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
@@ -276,7 +277,9 @@ export const PatientChatbot: React.FC = () => {
           aria-label="Open PhysioBondhu Patient Chatbot"
         >
           <MessageCircle className="w-5 h-5" />
-          <span className="font-bangla font-bold text-sm">প্রশ্ন করুন (Ask Bondhu)</span>
+          <span className="font-bangla font-bold text-sm">
+            {bn ? 'প্রশ্ন করুন (Ask Bondhu)' : 'Ask PhysioBondhu'}
+          </span>
         </button>
       )}
 
@@ -291,11 +294,13 @@ export const PatientChatbot: React.FC = () => {
               </div>
               <div>
                 <h3 className="font-bold text-sm font-bangla flex items-center gap-1.5">
-                  ফিজিওবন্ধু সহায়ক চ্যাট
+                  {bn ? 'ফিজিওবন্ধু সহায়ক চ্যাট' : 'PhysioBondhu Assistant'}
                   <Sparkles className="w-3.5 h-3.5 text-teal-300" />
                 </h3>
                 <p className="text-[11px] text-teal-200">
-                  Offline Patient Assistant • Non-diagnostic
+                  {bn
+                    ? 'অফলাইন সহায়ক • রোগ নির্ণয় করে না'
+                    : 'Offline Patient Assistant • Non-diagnostic'}
                 </p>
               </div>
             </div>
@@ -337,21 +342,28 @@ export const PatientChatbot: React.FC = () => {
                       : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm'
                   }`}
                 >
-                  <p className="font-bangla text-[13px] leading-relaxed">{msg.textBn}</p>
-                  {msg.sender === 'bot' && showEnglishSubtitles && msg.textEn && (
-                    <p className="text-[11px] opacity-75 border-t border-slate-200/70 pt-1">
-                      {msg.textEn}
-                    </p>
-                  )}
+                  <p className="font-bangla text-[13px] leading-relaxed">
+                    {msg.sender === 'user'
+                      ? msg.textBn
+                      : bn
+                      ? msg.textBn
+                      : msg.textEn || msg.textBn}
+                  </p>
                   <div className="flex items-center justify-between pt-0.5">
                     <span className="text-[10px] opacity-60">{msg.timestamp}</span>
                     {msg.sender === 'bot' && (
                       <button
-                        onClick={() => speakBanglaCue(msg.textBn, false)}
+                        onClick={() =>
+                          speakVoiceCue(
+                            bn ? msg.textBn : msg.textEn || msg.textBn,
+                            language,
+                            false
+                          )
+                        }
                         className="inline-flex items-center gap-1 text-[10px] font-bold text-teal-700 hover:underline cursor-pointer"
-                        title="Listen in Bangla"
+                        title="Listen"
                       >
-                        <Volume2 className="w-3 h-3" /> শুনুন
+                        <Volume2 className="w-3 h-3" /> {bn ? 'শুনুন' : 'Listen'}
                       </button>
                     )}
                   </div>
@@ -371,10 +383,10 @@ export const PatientChatbot: React.FC = () => {
             {QUICK_PROMPTS.map((qp) => (
               <button
                 key={qp.id}
-                onClick={() => sendMessage(qp.labelBn)}
+                onClick={() => sendMessage(bn ? qp.labelBn : qp.labelEn)}
                 className="shrink-0 px-2.5 py-1.5 rounded-full bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[11px] font-bangla font-semibold cursor-pointer transition"
               >
-                {qp.labelBn}
+                {bn ? qp.labelBn : qp.labelEn}
               </button>
             ))}
           </div>
@@ -390,7 +402,9 @@ export const PatientChatbot: React.FC = () => {
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="বাংলা বা ইংরেজিতে প্রশ্ন লিখুন..."
+              placeholder={
+                bn ? 'বাংলা বা ইংরেজিতে প্রশ্ন লিখুন...' : 'Ask a question in English or Bangla...'
+              }
               className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bangla focus:outline-none focus:border-teal-600"
             />
             <button

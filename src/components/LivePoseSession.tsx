@@ -24,7 +24,8 @@ import {
   RepPhase,
   SafetyState,
 } from '../types/physio';
-import { playChime, speakBanglaCue, stopBanglaSpeech } from '../utils/voiceEngine';
+import { playChime, speakVoiceCue, stopBanglaSpeech } from '../utils/voiceEngine';
+import { VoiceWaveOrb } from './VoiceWaveOrb';
 
 interface Props {
   template: ExerciseTemplate;
@@ -96,12 +97,14 @@ export const LivePoseSession: React.FC<Props> = ({
 }) => {
   const {
     activePatient,
+    language,
     showEnglishSubtitles,
     caregiverMode,
     recordSession,
     logTechnicalEvent,
     submitSafetyReport,
   } = usePhysio();
+  const bn = language === 'bn';
 
   const [safetyState, setSafetyState] = useState<SafetyState>('READY');
   const [inputMode, setInputMode] = useState<'simulator' | 'webcam'>('simulator');
@@ -180,9 +183,9 @@ export const LivePoseSession: React.FC<Props> = ({
       if (!force && now - lastCueTimeRef.current < 2600) return;
       lastCueTimeRef.current = now;
       setActiveCue(cue);
-      speakBanglaCue(cue.bn, muted);
+      speakVoiceCue(language === 'bn' ? cue.bn : cue.en, language, muted);
     },
-    [muted]
+    [language, muted]
   );
 
   // Clean up camera & speech on unmount
@@ -634,12 +637,12 @@ export const LivePoseSession: React.FC<Props> = ({
             ← সব ব্যায়াম
           </button>
           <div>
-            <h2 className="text-lg font-bold text-slate-900 font-bangla">{template.nameBn}</h2>
-            {showEnglishSubtitles && (
-              <p className="text-xs text-slate-500">
-                {template.nameEn} • Target: {planItem.prescribedReps} reps ({startAngle}° → {targetAngle}°)
-              </p>
-            )}
+            <h2 className="text-lg font-bold text-slate-900 font-bangla">
+              {bn ? template.nameBn : template.nameEn}
+            </h2>
+            <p className="text-xs text-slate-500">
+              {bn ? template.nameEn : template.nameBn} • Target: {planItem.prescribedReps} reps ({startAngle}° → {targetAngle}°)
+            </p>
           </div>
         </div>
 
@@ -850,19 +853,24 @@ export const LivePoseSession: React.FC<Props> = ({
               </div>
             </div>
 
-            {/* Bottom Bangla Voice Caption Overlay */}
-            <div className="absolute bottom-3 left-3 right-3 bg-slate-950/85 backdrop-blur-md border border-slate-700/80 rounded-2xl p-3.5 text-white">
-              <div className="flex items-start gap-3">
-                <div className="p-2 rounded-xl bg-teal-500/20 text-teal-300 shrink-0">
-                  <Volume2 className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-base font-bold font-bangla text-teal-200 leading-snug">
-                    “{activeCue.bn}”
+            {/* Bottom Voice Caption + Round Sine-Wave Orb Overlay */}
+            <div className="absolute bottom-3 left-3 right-3 bg-slate-950/88 backdrop-blur-md border border-slate-700/80 rounded-2xl px-3.5 py-2 text-white">
+              <div className="flex items-center gap-3">
+                <VoiceWaveOrb
+                  compact
+                  size="sm"
+                  promptText={bn ? activeCue.bn : activeCue.en}
+                  language={language}
+                  muted={muted}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm sm:text-base font-bold font-bangla text-teal-200 leading-snug">
+                    “{bn ? activeCue.bn : activeCue.en}”
                   </p>
-                  <p className="text-xs text-slate-300 mt-0.5">
-                    {activeCue.romanized}
-                    {showEnglishSubtitles && ` — ${activeCue.en}`}
+                  <p className="text-xs text-slate-300 mt-0.5 truncate">
+                    {bn
+                      ? `${activeCue.romanized}${showEnglishSubtitles ? ` — ${activeCue.en}` : ''}`
+                      : activeCue.bn}
                   </p>
                 </div>
               </div>

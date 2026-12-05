@@ -33,16 +33,21 @@ type DashboardSection =
   | 'followup'
   | 'qrcard';
 
-const NAV_ITEMS: { id: DashboardSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'overview', label: '1. Overview', icon: LayoutDashboard },
-  { id: 'patients', label: '2. Patient Management', icon: Users },
-  { id: 'exercises', label: '3. Exercise Management', icon: Dumbbell },
-  { id: 'plan', label: '4. Rehabilitation Plan', icon: ClipboardList },
-  { id: 'history', label: '5. Session History', icon: History },
-  { id: 'safety', label: '6. Patient Safety Reports', icon: ShieldAlert },
-  { id: 'technical', label: '7. Technical Monitoring', icon: CameraOff },
-  { id: 'followup', label: '8. Follow-up Prioritization', icon: BellRing },
-  { id: 'qrcard', label: '9. Printable QR Cards', icon: QrCode },
+const NAV_ITEMS: {
+  id: DashboardSection;
+  labelEn: string;
+  labelBn: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'overview', labelEn: '1. Overview', labelBn: '১. সারসংক্ষেপ (Overview)', icon: LayoutDashboard },
+  { id: 'patients', labelEn: '2. Patient Management', labelBn: '২. রোগী ব্যবস্থাপনা', icon: Users },
+  { id: 'exercises', labelEn: '3. Exercise Management', labelBn: '৩. ব্যায়াম ও টেমপ্লেট', icon: Dumbbell },
+  { id: 'plan', labelEn: '4. Rehabilitation Plan', labelBn: '৪. পুনর্বাসন পরিকল্পনা', icon: ClipboardList },
+  { id: 'history', labelEn: '5. Session History', labelBn: '৫. সেশন ইতিহাস', icon: History },
+  { id: 'safety', labelEn: '6. Patient Safety Reports', labelBn: '৬. নিরাপত্তা রিপোর্ট', icon: ShieldAlert },
+  { id: 'technical', labelEn: '7. Technical Monitoring', labelBn: '৭. ক্যামেরা ও টেক লগ', icon: CameraOff },
+  { id: 'followup', labelEn: '8. Follow-up Prioritization', labelBn: '৮. ফলো-আপ অগ্রাধিকার', icon: BellRing },
+  { id: 'qrcard', labelEn: '9. Printable QR Cards', labelBn: '৯. প্রিন্টেবল QR কার্ড', icon: QrCode },
 ];
 
 export const TherapistDashboard: React.FC = () => {
@@ -53,6 +58,7 @@ export const TherapistDashboard: React.FC = () => {
     sessions,
     safetyReports,
     techEvents,
+    language,
     registerPatient,
     updatePatientPlanItem,
     updateExerciseTemplate,
@@ -60,6 +66,7 @@ export const TherapistDashboard: React.FC = () => {
     markSessionReviewed,
     resetDemoData,
   } = usePhysio();
+  const bn = language === 'bn';
 
   const [section, setSection] = useState<DashboardSection>('overview');
   const [searchQuery, setSearchQuery] = useState('');
@@ -172,8 +179,12 @@ export const TherapistDashboard: React.FC = () => {
           <div className="p-5 border-b border-slate-800">
             <div className="flex items-center justify-between">
               <div>
-                <h1 className="font-bold text-white leading-tight">Therapist Portal</h1>
-                <p className="text-[11px] text-teal-400 font-semibold">Clinical Governance</p>
+                <h1 className="font-bold text-white leading-tight font-bangla">
+                  {bn ? 'থেরাপিস্ট পোর্টাল' : 'Therapist Portal'}
+                </h1>
+                <p className="text-[11px] text-teal-400 font-semibold font-bangla">
+                  {bn ? 'ক্লিনিক্যাল নিয়ন্ত্রণ' : 'Clinical Governance'}
+                </p>
               </div>
               <span className="text-[11px] font-mono text-teal-300 bg-teal-500/15 px-2 py-0.5 rounded-full">
                 {therapist.bpaRegNo}
@@ -186,13 +197,13 @@ export const TherapistDashboard: React.FC = () => {
           </div>
 
           <nav className="p-3 space-y-1">
-            {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+            {NAV_ITEMS.map(({ id, labelEn, labelBn, icon: Icon }) => {
               const active = section === id;
               return (
                 <button
                   key={id}
                   onClick={() => setSection(id)}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer font-bangla ${
                     active
                       ? 'bg-teal-600 text-white shadow-sm'
                       : 'text-slate-300 hover:bg-slate-800 hover:text-white'
@@ -200,7 +211,7 @@ export const TherapistDashboard: React.FC = () => {
                 >
                   <span className="flex items-center gap-2.5">
                     <Icon className="w-4 h-4 shrink-0" />
-                    {label}
+                    {bn ? labelBn : labelEn}
                   </span>
                   {id === 'safety' && openSafetyCount > 0 && (
                     <span className="px-2 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-bold">
@@ -227,20 +238,20 @@ export const TherapistDashboard: React.FC = () => {
       <main className="flex-1 p-4 sm:p-5 lg:p-8 max-w-7xl w-full space-y-5 print:p-0">
         {/* Mobile Section Switcher */}
         <div className="print:hidden lg:hidden flex gap-1.5 overflow-x-auto pb-1">
-          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+          {NAV_ITEMS.map(({ id, labelEn, labelBn, icon: Icon }) => {
             const active = section === id;
             return (
               <button
                 key={id}
                 onClick={() => setSection(id)}
-                className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer ${
+                className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer font-bangla ${
                   active
                     ? 'bg-teal-700 text-white border-teal-700'
                     : 'bg-white text-slate-700 border-slate-200'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
-                {label}
+                {bn ? labelBn : labelEn}
                 {id === 'safety' && openSafetyCount > 0 && (
                   <span className="px-1.5 py-0.2 rounded-full bg-red-500 text-white text-[10px]">
                     {openSafetyCount}
@@ -252,10 +263,13 @@ export const TherapistDashboard: React.FC = () => {
         </div>
         {/* Top Clinical Governance Notice */}
         <div className="print:hidden bg-white border border-slate-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-xs">
-          <div className="flex items-center gap-2 text-xs text-slate-600">
+          <div className="flex items-center gap-2 text-xs text-slate-600 font-bangla">
             <Stethoscope className="w-4 h-4 text-teal-700" />
             <span>
-              <strong>Clinical Control:</strong> All rehabilitation plans, angle parameters, and safety clearances remain strictly physiotherapist-controlled. AI never modifies plans automatically.
+              <strong>{bn ? 'ক্লিনিক্যাল নিয়ন্ত্রণ:' : 'Clinical Control:'}</strong>{' '}
+              {bn
+                ? 'সমস্ত পুনর্বাসন পরিকল্পনা, জয়েন্টের কোণ ও নিরাপত্তা ছাড়পত্র শুধুমাত্র ফিজিওথেরাপিস্টের নিয়ন্ত্রণে থাকে। AI নিজে থেকে পরিকল্পনা পরিবর্তন করে না।'
+                : 'All rehabilitation plans, angle parameters, and safety clearances remain strictly physiotherapist-controlled. AI never modifies plans automatically.'}
             </span>
           </div>
           <span className="text-xs font-semibold text-slate-400">{therapist.clinicName}</span>
@@ -264,39 +278,49 @@ export const TherapistDashboard: React.FC = () => {
         {/* 1. OVERVIEW */}
         {section === 'overview' && (
           <div className="space-y-6">
-            <h2 className="text-2xl font-extrabold text-slate-900">Clinical Overview</h2>
+            <h2 className="text-2xl font-extrabold text-slate-900 font-bangla">
+              {bn ? 'ক্লিনিক্যাল সারসংক্ষেপ (Overview)' : 'Clinical Overview'}
+            </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
               <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-                <p className="text-xs font-bold text-slate-500 uppercase">Assigned Patients</p>
+                <p className="text-xs font-bold text-slate-500 uppercase font-bangla">
+                  {bn ? 'নিবন্ধিত রোগী' : 'Assigned Patients'}
+                </p>
                 <p className="text-3xl font-extrabold text-slate-900 mt-1">{patients.length}</p>
                 <p className="text-xs text-teal-700 mt-1 font-semibold">Knee Rehab MVP Cohort</p>
               </div>
               <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-                <p className="text-xs font-bold text-slate-500 uppercase">Completed Sessions</p>
+                <p className="text-xs font-bold text-slate-500 uppercase font-bangla">
+                  {bn ? 'সম্পন্ন সেশন' : 'Completed Sessions'}
+                </p>
                 <p className="text-3xl font-extrabold text-teal-700 mt-1">{completedSessionsCount}</p>
                 <p className="text-xs text-slate-500 mt-1">{adherencePct}% completion rate</p>
               </div>
               <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-                <p className="text-xs font-bold text-slate-500 uppercase">Open Safety Alerts</p>
+                <p className="text-xs font-bold text-slate-500 uppercase font-bangla">
+                  {bn ? 'অপেক্ষমাণ নিরাপত্তা সতর্কতা' : 'Open Safety Alerts'}
+                </p>
                 <p className={`text-3xl font-extrabold mt-1 ${openSafetyCount > 0 ? 'text-red-600' : 'text-emerald-600'}`}>
                   {openSafetyCount}
                 </p>
                 <button
                   onClick={() => setSection('safety')}
-                  className="text-xs text-red-600 font-bold hover:underline mt-1 cursor-pointer"
+                  className="text-xs text-red-600 font-bold hover:underline mt-1 cursor-pointer font-bangla"
                 >
-                  Review Safety Reports →
+                  {bn ? 'নিরাপত্তা রিপোর্ট দেখুন →' : 'Review Safety Reports →'}
                 </button>
               </div>
               <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-                <p className="text-xs font-bold text-slate-500 uppercase">Camera/Tech Events</p>
+                <p className="text-xs font-bold text-slate-500 uppercase font-bangla">
+                  {bn ? 'ক্যামেরা / টেক ইভেন্ট' : 'Camera/Tech Events'}
+                </p>
                 <p className="text-3xl font-extrabold text-amber-600 mt-1">{techEvents.length}</p>
                 <button
                   onClick={() => setSection('technical')}
-                  className="text-xs text-amber-700 font-bold hover:underline mt-1 cursor-pointer"
+                  className="text-xs text-amber-700 font-bold hover:underline mt-1 cursor-pointer font-bangla"
                 >
-                  Inspect Detection Logs →
+                  {bn ? 'টেক লগ দেখুন →' : 'Inspect Detection Logs →'}
                 </button>
               </div>
             </div>
@@ -394,12 +418,15 @@ export const TherapistDashboard: React.FC = () => {
         {section === 'patients' && (
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-2xl font-extrabold text-slate-900">Patient Management</h2>
+              <h2 className="text-2xl font-extrabold text-slate-900 font-bangla">
+                {bn ? 'রোগী ব্যবস্থাপনা (Patient Management)' : 'Patient Management'}
+              </h2>
               <button
                 onClick={() => setShowAddPatient(!showAddPatient)}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer font-bangla"
               >
-                <UserPlus className="w-4 h-4" /> Register New Patient
+                <UserPlus className="w-4 h-4" />{' '}
+                {bn ? 'নতুন রোগী নিবন্ধন করুন' : 'Register New Patient'}
               </button>
             </div>
 
@@ -530,8 +557,10 @@ export const TherapistDashboard: React.FC = () => {
         {/* 3. EXERCISE MANAGEMENT (TEMPLATES & DEMONSTRATIONS) */}
         {section === 'exercises' && (
           <div className="space-y-5">
-            <h2 className="text-2xl font-extrabold text-slate-900">
-              Exercise Management & Approved Movement Templates
+            <h2 className="text-2xl font-extrabold text-slate-900 font-bangla">
+              {bn
+                ? 'ব্যায়াম ও অনুমোদিত মুভমেন্ট টেমপ্লেট'
+                : 'Exercise Management & Approved Movement Templates'}
             </h2>
 
             <div className="flex flex-wrap gap-2">
@@ -686,8 +715,8 @@ export const TherapistDashboard: React.FC = () => {
         {section === 'plan' && (
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-2xl font-extrabold text-slate-900">
-                Patient Rehabilitation Plan
+              <h2 className="text-2xl font-extrabold text-slate-900 font-bangla">
+                {bn ? 'রোগীর পুনর্বাসন পরিকল্পনা' : 'Patient Rehabilitation Plan'}
               </h2>
               <select
                 value={selectedPatient.id}
@@ -852,7 +881,9 @@ export const TherapistDashboard: React.FC = () => {
         {section === 'history' && (
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-2xl font-extrabold text-slate-900">Session History</h2>
+              <h2 className="text-2xl font-extrabold text-slate-900 font-bangla">
+                {bn ? 'সেশন ইতিহাস (Session History)' : 'Session History'}
+              </h2>
               <div className="flex flex-wrap gap-1.5">
                 {['all', 'completed', 'partial', 'missed', 'stopped_safety'].map((st) => (
                   <button
@@ -942,8 +973,8 @@ export const TherapistDashboard: React.FC = () => {
         {/* 6. PATIENT SAFETY REPORTS */}
         {section === 'safety' && (
           <div className="space-y-5">
-            <h2 className="text-2xl font-extrabold text-slate-900">
-              Patient Safety & Discomfort Reports
+            <h2 className="text-2xl font-extrabold text-slate-900 font-bangla">
+              {bn ? 'রোগীর নিরাপত্তা ও ব্যথার রিপোর্ট' : 'Patient Safety & Discomfort Reports'}
             </h2>
 
             {safetyReports.length === 0 ? (
@@ -1040,8 +1071,10 @@ export const TherapistDashboard: React.FC = () => {
         {/* 7. TECHNICAL MONITORING */}
         {section === 'technical' && (
           <div className="space-y-5">
-            <h2 className="text-2xl font-extrabold text-slate-900">
-              Technical Monitoring (Camera & Detection Reliability)
+            <h2 className="text-2xl font-extrabold text-slate-900 font-bangla">
+              {bn
+                ? 'কারিগরি পর্যবেক্ষণ (ক্যামেরা ও ডিটেকশন নির্ভরযোগ্যতা)'
+                : 'Technical Monitoring (Camera & Detection Reliability)'}
             </h2>
             <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-xs">
               <table className="w-full text-left text-xs">
@@ -1084,9 +1117,13 @@ export const TherapistDashboard: React.FC = () => {
         {section === 'followup' && (
           <div className="space-y-5">
             <div>
-              <h2 className="text-2xl font-extrabold text-slate-900">Follow-up Prioritization</h2>
-              <p className="text-xs text-slate-500 mt-1">
-                Rule-based activity signals (missed sessions, discomfort reports, repeated camera failures) — not automatic medical risk predictions. The physiotherapist decides clinical action.
+              <h2 className="text-2xl font-extrabold text-slate-900 font-bangla">
+                {bn ? 'ফলো-আপ অগ্রাধিকার তালিকা' : 'Follow-up Prioritization'}
+              </h2>
+              <p className="text-xs text-slate-500 mt-1 font-bangla">
+                {bn
+                  ? 'এগুলো সেশন অনুপস্থিতি, ব্যথার রিপোর্ট ও ক্যামেরা সমস্যার উপর ভিত্তি করে সংকেত—স্বয়ংক্রিয় মেডিকেল ঝুঁকি পূর্বাভাস নয়। চূড়ান্ত সিদ্ধান্ত ফিজিওথেরাপিস্ট নেবেন।'
+                  : 'Rule-based activity signals (missed sessions, discomfort reports, repeated camera failures) — not automatic medical risk predictions. The physiotherapist decides clinical action.'}
               </p>
             </div>
 
