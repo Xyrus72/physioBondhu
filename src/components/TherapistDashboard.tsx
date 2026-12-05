@@ -902,7 +902,7 @@ export const TherapistDashboard: React.FC = () => {
             </div>
 
             <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-xs">
-              <table className="w-full text-left text-xs">
+              <table className="w-full min-w-[680px] text-left text-xs">
                 <thead className="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
                   <tr>
                     <th className="py-3.5 px-4">Patient</th>
@@ -1077,7 +1077,7 @@ export const TherapistDashboard: React.FC = () => {
                 : 'Technical Monitoring (Camera & Detection Reliability)'}
             </h2>
             <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-xs">
-              <table className="w-full text-left text-xs">
+              <table className="w-full min-w-[680px] text-left text-xs">
                 <thead className="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
                   <tr>
                     <th className="py-3.5 px-4">Patient</th>

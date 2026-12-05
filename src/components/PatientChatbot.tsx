@@ -273,19 +273,19 @@ export const PatientChatbot: React.FC = () => {
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2.5 px-4 py-3.5 rounded-full bg-teal-700 hover:bg-teal-800 text-white shadow-xl border border-teal-500/40 cursor-pointer transition transform hover:scale-[1.02]"
+          className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-40 inline-flex items-center gap-2 px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-full bg-teal-700 hover:bg-teal-800 text-white shadow-xl border border-teal-500/40 cursor-pointer transition transform hover:scale-[1.02]"
           aria-label="Open PhysioBondhu Patient Chatbot"
         >
-          <MessageCircle className="w-5 h-5" />
-          <span className="font-bangla font-bold text-sm">
-            {bn ? 'প্রশ্ন করুন (Ask Bondhu)' : 'Ask PhysioBondhu'}
+          <MessageCircle className="w-4 h-4 sm:w-5 sm:h-5" />
+          <span className="font-bangla font-bold text-xs sm:text-sm">
+            {bn ? 'প্রশ্ন করুন' : 'Ask Bondhu'}
           </span>
         </button>
       )}
 
       {/* Chat Drawer */}
       {isOpen && (
-        <div className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] sm:w-[400px] max-h-[82vh] bg-white rounded-3xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden">
+        <div className="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-50 w-[calc(100vw-1.5rem)] sm:w-[400px] max-h-[78dvh] bg-white rounded-3xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden">
           {/* Header */}
           <div className="bg-teal-800 text-white px-4 py-3.5 flex items-center justify-between">
             <div className="flex items-center gap-2.5">

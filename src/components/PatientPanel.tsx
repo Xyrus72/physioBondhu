@@ -107,35 +107,34 @@ export const PatientPanel: React.FC = () => {
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-6 pb-24 space-y-6">
+    <div className="max-w-5xl mx-auto px-3 sm:px-4 py-3 sm:py-5 pb-20 space-y-3 sm:space-y-4">
       {/* Top Patient Banner */}
-      <header className="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-teal-700 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+      <header className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-3.5 sm:p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-teal-700 text-white flex items-center justify-center font-bold text-sm sm:text-lg shadow-sm shrink-0">
               {activePatient.name.slice(0, 2).toUpperCase()}
             </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-bold text-slate-900 font-bangla">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <h1 className="text-base sm:text-xl font-bold text-slate-900 font-bangla truncate">
                   {bn ? `স্বাগতম, ${activePatient.nameBn}` : `Welcome, ${activePatient.name}`}
                 </h1>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-slate-100 text-slate-700">
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-slate-100 text-slate-700">
                   {activePatient.id}
                 </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                   <WifiOff className="w-3 h-3" /> {bn ? 'অফলাইন প্রস্তুত' : 'Offline Ready'}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5 font-bangla">
-                {bn ? 'তত্ত্বাবধায়ক থেরাপিস্ট:' : 'Assigned Therapist:'}{' '}
-                <strong className="text-slate-700">{activePatient.assignedTherapistName}</strong> •{' '}
-                {activePatient.clinicName}
+              <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 font-bangla truncate">
+                {bn ? 'থেরাপিস্ট:' : 'Therapist:'}{' '}
+                <strong className="text-slate-700">{activePatient.assignedTherapistName}</strong>
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <select
               value={activePatient.id}
               onChange={(e) => {
@@ -143,7 +142,7 @@ export const PatientPanel: React.FC = () => {
                 setSelectedExerciseId(null);
                 setInLiveSession(false);
               }}
-              className="text-xs font-semibold border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 text-slate-700 cursor-pointer"
+              className="flex-1 sm:flex-initial text-xs font-semibold border border-slate-200 rounded-xl px-2.5 py-2 bg-slate-50 text-slate-700 cursor-pointer"
               title="Switch Demo Patient"
             >
               {patients.map((p) => (
@@ -258,42 +257,48 @@ export const PatientPanel: React.FC = () => {
       </header>
 
       {/* Navigation Tabs */}
-      <div className="grid grid-cols-3 gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm">
+      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm">
         <button
           onClick={() => {
             setTab('exercises');
             setSelectedExerciseId(null);
           }}
-          className={`py-3 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition ${
+          className={`py-2 sm:py-2.5 px-2 sm:px-4 rounded-xl text-xs sm:text-sm font-bold flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 cursor-pointer transition ${
             tab === 'exercises'
               ? 'bg-teal-700 text-white shadow-sm'
               : 'text-slate-600 hover:bg-slate-50'
           }`}
         >
-          <Activity className="w-4 h-4" />
-          <span className="font-bangla">{bn ? 'আমার ব্যায়াম' : 'My Exercises'}</span>
+          <Activity className="w-4 h-4 shrink-0" />
+          <span className="font-bangla text-center leading-tight">
+            {bn ? 'আমার ব্যায়াম' : 'Exercises'}
+          </span>
         </button>
         <button
           onClick={() => setTab('history')}
-          className={`py-3 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition ${
+          className={`py-2 sm:py-2.5 px-2 sm:px-4 rounded-xl text-xs sm:text-sm font-bold flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 cursor-pointer transition ${
             tab === 'history'
               ? 'bg-teal-700 text-white shadow-sm'
               : 'text-slate-600 hover:bg-slate-50'
           }`}
         >
-          <History className="w-4 h-4" />
-          <span className="font-bangla">{bn ? 'ইতিহাস ও অগ্রগতি' : 'History'}</span>
+          <History className="w-4 h-4 shrink-0" />
+          <span className="font-bangla text-center leading-tight">
+            {bn ? 'ইতিহাস' : 'History'}
+          </span>
         </button>
         <button
           onClick={() => setTab('privacy')}
-          className={`py-3 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition ${
+          className={`py-2 sm:py-2.5 px-2 sm:px-4 rounded-xl text-xs sm:text-sm font-bold flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 cursor-pointer transition ${
             tab === 'privacy'
               ? 'bg-teal-700 text-white shadow-sm'
               : 'text-slate-600 hover:bg-slate-50'
           }`}
         >
-          <ShieldCheck className="w-4 h-4" />
-          <span className="font-bangla">{bn ? 'নিরাপত্তা ও সম্মতি' : 'Privacy & Consent'}</span>
+          <ShieldCheck className="w-4 h-4 shrink-0" />
+          <span className="font-bangla text-center leading-tight">
+            {bn ? 'নিরাপত্তা' : 'Privacy'}
+          </span>
         </button>
       </div>
 
@@ -762,19 +767,10 @@ export const PatientPanel: React.FC = () => {
           </div>
         </div>
       )}
-      {/* Round Sine-Wave AI Voice Assistant (Below Middle / Centered) */}
+      {/* Floating Round Sine-Wave Voice Button (Bottom-Left Dock, Always Visible) */}
       {!selectedTemplate && (
-        <div className="pt-2 flex justify-center">
-          <div className="w-full max-w-2xl">
-            <VoiceWaveOrb
-              promptText={orbPromptText}
-              language={language}
-              titleBn="ফিজিওবন্ধু এআই ভয়েস অ্যাসিস্ট্যান্ট"
-              titleEn="PhysioBondhu AI Voice Assistant"
-              subtitleBn="আপনার আজকের ব্যায়ামের নির্দেশনা শুনতে গোল সাইন-ওয়েভ বাটনে চাপ দিন"
-              subtitleEn="Tap the circular sine-wave orb to hear today's rehabilitation guidance"
-            />
-          </div>
+        <div className="fixed bottom-3 left-3 sm:bottom-5 sm:left-5 z-40">
+          <VoiceWaveOrb minimal size="sm" promptText={orbPromptText} language={language} />
         </div>
       )}
 

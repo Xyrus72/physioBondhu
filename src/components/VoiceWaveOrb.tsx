@@ -16,6 +16,7 @@ interface Props {
   subtitleBn?: string;
   subtitleEn?: string;
   compact?: boolean;
+  minimal?: boolean;
 }
 
 export const VoiceWaveOrb: React.FC<Props> = ({
@@ -28,6 +29,7 @@ export const VoiceWaveOrb: React.FC<Props> = ({
   subtitleBn = 'শুনতে গোল বাটনে চাপ দিন',
   subtitleEn = 'Tap the orb to hear voice guidance',
   compact = false,
+  minimal = false,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [speaking, setSpeaking] = useState(false);
@@ -97,7 +99,6 @@ export const VoiceWaveOrb: React.FC<Props> = ({
         ctx.lineWidth = w.width;
         ctx.stroke();
 
-        // Soft fill glow when speaking
         if (active && idx === 0) {
           ctx.fillStyle = 'rgba(20, 184, 166, 0.09)';
           ctx.fill();
@@ -141,6 +142,52 @@ export const VoiceWaveOrb: React.FC<Props> = ({
           }`}
         >
           {speaking ? <Square className="w-4 h-4 fill-current" /> : <Volume2 className="w-5 h-5" />}
+        </span>
+      </button>
+    );
+  }
+
+  if (minimal) {
+    const innerSizeCls = size === 'sm' ? 'w-[52px] h-[52px]' : 'w-[74px] h-[74px]';
+    const iconCls = size === 'sm' ? 'w-4 h-4' : 'w-6 h-6';
+    const stopCls = size === 'sm' ? 'w-3.5 h-3.5 fill-current' : 'w-5 h-5 fill-current';
+    const textCls = size === 'sm' ? 'text-[8px]' : 'text-[10px]';
+
+    return (
+      <button
+        type="button"
+        onClick={handleToggleSpeak}
+        className="relative flex items-center justify-center shrink-0 cursor-pointer group focus:outline-none rounded-full bg-white/80 backdrop-blur-md shadow-lg"
+        style={{ width: dim, height: dim }}
+        aria-label={language === 'bn' ? 'ভয়েস নির্দেশনা শুনুন' : 'Listen to AI Voice Guidance'}
+      >
+        <canvas
+          ref={canvasRef}
+          style={{ width: dim, height: dim }}
+          className="pointer-events-none"
+        />
+        <span
+          className={`absolute ${innerSizeCls} rounded-full flex flex-col items-center justify-center shadow-lg transition border-2 ${
+            speaking
+              ? 'bg-teal-500 text-slate-950 border-teal-200 scale-105'
+              : 'bg-teal-700 group-hover:bg-teal-800 text-white border-teal-400/50 group-hover:scale-105'
+          }`}
+        >
+          {speaking ? (
+            <>
+              <Square className={stopCls} />
+              <span className={`${textCls} font-extrabold uppercase mt-0.5 font-bangla`}>
+                {language === 'bn' ? 'থামান' : 'Stop'}
+              </span>
+            </>
+          ) : (
+            <>
+              <Mic className={iconCls} />
+              <span className={`${textCls} font-extrabold uppercase mt-0.5 font-bangla`}>
+                {language === 'bn' ? 'শুনুন' : 'Speak'}
+              </span>
+            </>
+          )}
         </span>
       </button>
     );

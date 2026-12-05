@@ -673,12 +673,16 @@ export const LivePoseSession: React.FC<Props> = ({
         {/* Left: Camera / Skeleton Canvas + Voice Caption */}
         <div className="lg:col-span-7 space-y-4">
           {/* Input Mode Switcher */}
-          <div className="flex items-center justify-between bg-slate-900 text-slate-200 px-4 py-2.5 rounded-2xl">
-            <div className="flex items-center gap-2 text-xs">
-              <Camera className="w-4 h-4 text-teal-400" />
-              <span>On-Device Processing (কোনো ভিডিও সার্ভারে সেভ হয় না)</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 text-slate-200 px-3 sm:px-4 py-2.5 rounded-2xl">
+            <div className="flex items-center gap-2 text-[11px] sm:text-xs">
+              <Camera className="w-4 h-4 text-teal-400 shrink-0" />
+              <span>
+                {bn
+                  ? 'অন-ডিভাইস প্রসেসিং (ভিডিও সেভ হয় না)'
+                  : 'On-Device Processing (No raw video saved)'}
+              </span>
             </div>
-            <div className="flex bg-slate-800 p-1 rounded-xl text-xs font-semibold">
+            <div className="flex bg-slate-800 p-1 rounded-xl text-xs font-semibold ml-auto">
               <button
                 onClick={() => setInputMode('simulator')}
                 className={`px-3 py-1 rounded-lg cursor-pointer transition ${
