@@ -83,8 +83,7 @@ See `package.json` for the complete dependency list and their respective license
 ### AI-Generated Media
 No AI-generated images, videos, or pre-recorded audio files are included in this repository. Exercise demonstrations are rendered programmatically as SVG animations (`ExerciseDemoSvg.tsx`), voice cues use the browser's Web Speech API, and feedback chimes are synthesized via the Web Audio API.
 
-### License
-No `LICENSE` file is currently present in this repository (and `package.json` is marked `"private": true` without a `"license"` field). An open-source license needs to be selected and added by the team.
+
 
 ---
 
