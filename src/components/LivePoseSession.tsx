@@ -30,6 +30,8 @@ interface Props {
   template: ExerciseTemplate;
   planItem: AssignedExercisePlanItem;
   onExit: () => void;
+  onBackToDemo?: () => void;
+  onViewHistory?: () => void;
 }
 
 interface LandmarkPoint {
@@ -85,7 +87,13 @@ const STATE_BADGE: Record<
   },
 };
 
-export const LivePoseSession: React.FC<Props> = ({ template, planItem, onExit }) => {
+export const LivePoseSession: React.FC<Props> = ({
+  template,
+  planItem,
+  onExit,
+  onBackToDemo,
+  onViewHistory,
+}) => {
   const {
     activePatient,
     showEnglishSubtitles,
@@ -603,15 +611,26 @@ export const LivePoseSession: React.FC<Props> = ({ template, planItem, onExit })
     <div className="space-y-5">
       {/* Top Session Control Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {onBackToDemo && (
+            <button
+              onClick={() => {
+                stopBanglaSpeech();
+                onBackToDemo();
+              }}
+              className="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold cursor-pointer"
+            >
+              ← ডেমো দেখুন
+            </button>
+          )}
           <button
             onClick={() => {
               stopBanglaSpeech();
               onExit();
             }}
-            className="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-semibold cursor-pointer"
+            className="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100 text-xs font-bold cursor-pointer"
           >
-            ← ফিরে যান
+            ← সব ব্যায়াম
           </button>
           <div>
             <h2 className="text-lg font-bold text-slate-900 font-bangla">{template.nameBn}</h2>
@@ -1140,12 +1159,36 @@ export const LivePoseSession: React.FC<Props> = ({ template, planItem, onExit })
               <p className="text-xs text-emerald-800 bg-white/70 p-2.5 rounded-xl">
                 নোট: এই তথ্য শুধুমাত্র আপনার ব্যায়ামে অংশগ্রহণের রেকর্ড—ক্লিনিক্যাল সুস্থতার চূড়ান্ত প্রমাণ নয়।
               </p>
-              <button
-                onClick={handleSaveCompletedSession}
-                className="w-full py-3.5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold cursor-pointer"
-              >
-                {sessionSaved ? 'সেভ হয়েছে — ফিরে যান' : 'থেরাপিস্টের জন্য সেভ করুন (Save Session)'}
-              </button>
+              {!sessionSaved ? (
+                <button
+                  onClick={handleSaveCompletedSession}
+                  className="w-full py-3.5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold cursor-pointer"
+                >
+                  থেরাপিস্টের জন্য সেভ করুন (Save Session)
+                </button>
+              ) : (
+                <div className="space-y-2.5">
+                  <div className="p-2.5 rounded-xl bg-white border border-emerald-200 text-xs font-bold text-emerald-800 text-center">
+                    ✓ সেশন সফলভাবে সেভ হয়েছে!
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {onViewHistory && (
+                      <button
+                        onClick={onViewHistory}
+                        className="py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs cursor-pointer"
+                      >
+                        ইতিহাস দেখুন
+                      </button>
+                    )}
+                    <button
+                      onClick={onExit}
+                      className="py-3 rounded-xl border border-emerald-300 bg-white hover:bg-emerald-100 text-emerald-900 font-bold text-xs cursor-pointer"
+                    >
+                      ব্যায়াম তালিকায় ফিরুন
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

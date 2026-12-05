@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   DEFAULT_THERAPIST,
   INITIAL_EXERCISE_TEMPLATES,
@@ -17,6 +17,7 @@ import {
   TherapistProfile,
   UserRole,
 } from '../types/physio';
+import { stopBanglaSpeech } from '../utils/voiceEngine';
 
 interface PhysioContextValue {
   role: UserRole | null;
@@ -121,12 +122,46 @@ function loadInitialState(): PersistedState {
   };
 }
 
+function roleFromHash(): UserRole | null {
+  if (typeof window === 'undefined') return null;
+  const h = window.location.hash.toLowerCase();
+  if (h === '#/patient') return 'patient';
+  if (h === '#/therapist') return 'therapist';
+  return null;
+}
+
 const PhysioContext = createContext<PhysioContextValue | null>(null);
 
 export const PhysioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const initial = loadInitialState();
 
-  const [role, setRole] = useState<UserRole | null>(null);
+  const [role, setRoleState] = useState<UserRole | null>(roleFromHash);
+
+  const setRole = useCallback((nextRole: UserRole | null) => {
+    stopBanglaSpeech();
+    setRoleState(nextRole);
+    if (typeof window !== 'undefined') {
+      const targetHash =
+        nextRole === 'patient'
+          ? '#/patient'
+          : nextRole === 'therapist'
+          ? '#/therapist'
+          : '#/portal';
+      if (window.location.hash !== targetHash) {
+        window.location.hash = targetHash;
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      stopBanglaSpeech();
+      setRoleState(roleFromHash());
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
   const [activePatientId, setActivePatientId] = useState<string>(initial.patients[0]?.id ?? 'PB-1042');
   const [patients, setPatients] = useState<PatientProfile[]>(initial.patients);
   const [templates, setTemplates] = useState<ExerciseTemplate[]>(initial.templates);

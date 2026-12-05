@@ -163,24 +163,23 @@ export const TherapistDashboard: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-slate-50">
-      {/* Sidebar */}
-      <aside className="lg:w-72 bg-slate-900 text-slate-200 flex flex-col justify-between shrink-0">
+    <div className="min-h-[calc(100vh-3.5rem)] flex flex-col lg:flex-row bg-slate-50">
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex lg:w-72 lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] bg-slate-900 text-slate-200 flex-col justify-between shrink-0 overflow-y-auto">
         <div>
           <div className="p-5 border-b border-slate-800">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-teal-500 text-slate-950 flex items-center justify-center font-extrabold">
-                PB
-              </div>
+            <div className="flex items-center justify-between">
               <div>
-                <h1 className="font-bold text-white leading-tight">PhysioBondhu</h1>
-                <p className="text-[11px] text-teal-400 font-semibold">Therapist Clinical Portal</p>
+                <h1 className="font-bold text-white leading-tight">Therapist Portal</h1>
+                <p className="text-[11px] text-teal-400 font-semibold">Clinical Governance</p>
               </div>
+              <span className="text-[11px] font-mono text-teal-300 bg-teal-500/15 px-2 py-0.5 rounded-full">
+                {therapist.bpaRegNo}
+              </span>
             </div>
-            <div className="mt-4 p-3 rounded-xl bg-slate-800/80 text-xs">
+            <div className="mt-3 p-3 rounded-xl bg-slate-800/80 text-xs">
               <p className="font-bold text-white">{therapist.name}</p>
               <p className="text-slate-400">{therapist.credentials}</p>
-              <p className="text-teal-400 mt-0.5 font-mono text-[11px]">{therapist.bpaRegNo}</p>
             </div>
           </div>
 
@@ -223,13 +222,38 @@ export const TherapistDashboard: React.FC = () => {
             onClick={resetDemoData}
             className="w-full py-2 px-3 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5" /> Reset Demo Data
+            <RotateCcw className="w-3.5 h-3.5" /> Reset Local Demo Data
           </button>
         </div>
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 p-5 lg:p-8 max-w-7xl w-full space-y-6">
+      <main className="flex-1 p-4 sm:p-5 lg:p-8 max-w-7xl w-full space-y-5">
+        {/* Mobile Section Switcher */}
+        <div className="lg:hidden flex gap-1.5 overflow-x-auto pb-1">
+          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+            const active = section === id;
+            return (
+              <button
+                key={id}
+                onClick={() => setSection(id)}
+                className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer ${
+                  active
+                    ? 'bg-teal-700 text-white border-teal-700'
+                    : 'bg-white text-slate-700 border-slate-200'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {label}
+                {id === 'safety' && openSafetyCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-red-500 text-white text-[10px]">
+                    {openSafetyCount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
         {/* Top Clinical Governance Notice */}
         <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-xs">
           <div className="flex items-center gap-2 text-xs text-slate-600">

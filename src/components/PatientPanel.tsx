@@ -37,7 +37,6 @@ export const PatientPanel: React.FC = () => {
     setShowEnglishSubtitles,
     updatePatientConsent,
     deletePatientSessionData,
-    setRole,
   } = usePhysio();
 
   const [tab, setTab] = useState<PatientTab>('exercises');
@@ -65,6 +64,12 @@ export const PatientPanel: React.FC = () => {
         <LivePoseSession
           template={selectedTemplate}
           planItem={selectedPlanItem}
+          onBackToDemo={() => setInLiveSession(false)}
+          onViewHistory={() => {
+            setInLiveSession(false);
+            setSelectedExerciseId(null);
+            setTab('history');
+          }}
           onExit={() => {
             setInLiveSession(false);
             setSelectedExerciseId(null);
@@ -137,13 +142,6 @@ export const PatientPanel: React.FC = () => {
               className="px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
             >
               {showEnglishSubtitles ? 'বাংলা + EN' : 'শুধু বাংলা'}
-            </button>
-
-            <button
-              onClick={() => setRole('therapist')}
-              className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white cursor-pointer"
-            >
-              Therapist Panel →
             </button>
           </div>
         </div>
@@ -394,13 +392,21 @@ export const PatientPanel: React.FC = () => {
                 ))}
               </div>
 
-              <button
-                onClick={() => setInLiveSession(true)}
-                className="w-full py-4 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-base shadow-md flex items-center justify-center gap-2 cursor-pointer transition"
-              >
-                <span>ক্যামেরা সেটআপ ও সেশন শুরু করুন</span>
-                <ArrowRight className="w-5 h-5" />
-              </button>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  onClick={() => setSelectedExerciseId(null)}
+                  className="py-4 px-5 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-sm cursor-pointer transition"
+                >
+                  ← ফিরে যান
+                </button>
+                <button
+                  onClick={() => setInLiveSession(true)}
+                  className="flex-1 py-4 px-5 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-base shadow-md flex items-center justify-center gap-2 cursor-pointer transition"
+                >
+                  <span>ক্যামেরা সেটআপ ও সেশন শুরু করুন</span>
+                  <ArrowRight className="w-5 h-5" />
+                </button>
+              </div>
             </div>
           </div>
         </div>
