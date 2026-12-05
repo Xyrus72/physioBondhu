@@ -21,6 +21,7 @@ import { ExerciseTemplate } from '../types/physio';
 import { speakBanglaCue } from '../utils/voiceEngine';
 import { ExerciseDemoSvg } from './ExerciseDemoSvg';
 import { LivePoseSession } from './LivePoseSession';
+import { PatientChatbot } from './PatientChatbot';
 
 type PatientTab = 'exercises' | 'history' | 'privacy';
 
@@ -60,7 +61,7 @@ export const PatientPanel: React.FC = () => {
 
   if (inLiveSession && selectedTemplate && selectedPlanItem) {
     return (
-      <div className="max-w-6xl mx-auto px-4 py-6">
+      <div className="max-w-6xl mx-auto px-4 py-6 pb-20">
         <LivePoseSession
           template={selectedTemplate}
           planItem={selectedPlanItem}
@@ -75,12 +76,13 @@ export const PatientPanel: React.FC = () => {
             setSelectedExerciseId(null);
           }}
         />
+        <PatientChatbot />
       </div>
     );
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-6 space-y-6">
+    <div className="max-w-5xl mx-auto px-4 py-6 pb-24 space-y-6">
       {/* Top Patient Banner */}
       <header className="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -611,6 +613,7 @@ export const PatientPanel: React.FC = () => {
           </div>
         </div>
       )}
+      <PatientChatbot />
     </div>
   );
 };
