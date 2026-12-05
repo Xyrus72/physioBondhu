@@ -61,6 +61,33 @@ PhysioBondhu is a 100% client-side React + TypeScript + Tailwind CSS web applica
 
 ---
 
+## Tools, APIs & AI Disclosure
+
+### AI Tools and Assistance
+- **AI Coding Assistant:** Antigravity (used during development to scaffold and iterate on the React/TypeScript frontend components, UI layouts, and documentation).
+- *[Team Confirmation Placeholder: Add or confirm any other AI tools used by the team during ideation, design, or testing.]*
+- All AI-generated code and suggestions were reviewed, tested, and integrated by the development team.
+
+### External APIs
+No external third-party APIs are currently integrated.
+
+*(Note: When Live Camera mode is active, `@mediapipe/tasks-vision` fetches static WASM and `pose_landmarker_lite.task` model files from public CDNs (`cdn.jsdelivr.net` and `storage.googleapis.com`), and `index.html` loads fonts from Google Fonts. Browser-native APIs such as `getUserMedia`, Web Speech API, Web Audio API, and `localStorage` are client-side browser capabilities rather than third-party services.)*
+
+### Open-Source Libraries and Tools
+- **Frontend & UI:** `react`, `react-dom`, `lucide-react`, `qrcode.react`
+- **On-Device Vision:** `@mediapipe/tasks-vision`
+- **Build & Tooling:** `vite`, `@vitejs/plugin-react`, `typescript`, `tailwindcss`, `@tailwindcss/vite`, `@types/react`, `@types/react-dom`
+
+See `package.json` for the complete dependency list and their respective licenses.
+
+### AI-Generated Media
+No AI-generated images, videos, or pre-recorded audio files are included in this repository. Exercise demonstrations are rendered programmatically as SVG animations (`ExerciseDemoSvg.tsx`), voice cues use the browser's Web Speech API, and feedback chimes are synthesized via the Web Audio API.
+
+### License
+No `LICENSE` file is currently present in this repository (and `package.json` is marked `"private": true` without a `"license"` field). An open-source license needs to be selected and added by the team.
+
+---
+
 ## Run Locally
 
 ```bash
