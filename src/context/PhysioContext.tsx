@@ -35,6 +35,9 @@ interface PhysioContextValue {
   setCaregiverMode: (val: boolean) => void;
   showEnglishSubtitles: boolean;
   setShowEnglishSubtitles: (val: boolean) => void;
+  deepLinkExerciseId: ExerciseTemplate['id'] | null;
+  setDeepLinkExerciseId: (id: ExerciseTemplate['id'] | null) => void;
+  openFromQrLink: (patientId: string, exerciseId?: ExerciseTemplate['id']) => void;
 
   registerPatient: (input: {
     name: string;
@@ -122,20 +125,46 @@ function loadInitialState(): PersistedState {
   };
 }
 
-function roleFromHash(): UserRole | null {
-  if (typeof window === 'undefined') return null;
-  const h = window.location.hash.toLowerCase();
-  if (h === '#/patient') return 'patient';
-  if (h === '#/therapist') return 'therapist';
-  return null;
+function parseHashState(): {
+  role: UserRole | null;
+  pid: string | null;
+  ex: ExerciseTemplate['id'] | null;
+} {
+  if (typeof window === 'undefined') return { role: null, pid: null, ex: null };
+  const raw = window.location.hash;
+  const [pathPart, queryPart] = raw.split('?');
+  const path = pathPart.toLowerCase();
+  const role: UserRole | null =
+    path === '#/patient' ? 'patient' : path === '#/therapist' ? 'therapist' : null;
+  const params = new URLSearchParams(queryPart || '');
+  const pid = params.get('pid');
+  const exParam = params.get('ex');
+  const validEx: ExerciseTemplate['id'][] = [
+    'seated-knee-extension',
+    'straight-leg-raise',
+    'seated-marching',
+  ];
+  const ex = validEx.includes(exParam as ExerciseTemplate['id'])
+    ? (exParam as ExerciseTemplate['id'])
+    : null;
+  return { role, pid, ex };
 }
 
 const PhysioContext = createContext<PhysioContextValue | null>(null);
 
 export const PhysioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const initial = loadInitialState();
+  const initialHash = parseHashState();
 
-  const [role, setRoleState] = useState<UserRole | null>(roleFromHash);
+  const [role, setRoleState] = useState<UserRole | null>(initialHash.role);
+  const [activePatientId, setActivePatientId] = useState<string>(
+    initialHash.pid && initial.patients.some((p) => p.id === initialHash.pid)
+      ? initialHash.pid
+      : initial.patients[0]?.id ?? 'PB-1042'
+  );
+  const [deepLinkExerciseId, setDeepLinkExerciseId] = useState<ExerciseTemplate['id'] | null>(
+    initialHash.ex
+  );
 
   const setRole = useCallback((nextRole: UserRole | null) => {
     stopBanglaSpeech();
@@ -154,15 +183,33 @@ export const PhysioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, []);
 
+  const openFromQrLink = useCallback(
+    (patientId: string, exerciseId?: ExerciseTemplate['id']) => {
+      stopBanglaSpeech();
+      setActivePatientId(patientId);
+      setDeepLinkExerciseId(exerciseId ?? null);
+      setRoleState('patient');
+      if (typeof window !== 'undefined') {
+        const q = new URLSearchParams({ pid: patientId });
+        if (exerciseId) q.set('ex', exerciseId);
+        window.location.hash = `#/patient?${q.toString()}`;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    []
+  );
+
   useEffect(() => {
     const onHashChange = () => {
       stopBanglaSpeech();
-      setRoleState(roleFromHash());
+      const parsed = parseHashState();
+      setRoleState(parsed.role);
+      if (parsed.pid) setActivePatientId(parsed.pid);
+      if (parsed.ex) setDeepLinkExerciseId(parsed.ex);
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
-  const [activePatientId, setActivePatientId] = useState<string>(initial.patients[0]?.id ?? 'PB-1042');
   const [patients, setPatients] = useState<PatientProfile[]>(initial.patients);
   const [templates, setTemplates] = useState<ExerciseTemplate[]>(initial.templates);
   const [sessions, setSessions] = useState<SessionRecord[]>(initial.sessions);
@@ -440,6 +487,9 @@ export const PhysioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setCaregiverMode,
         showEnglishSubtitles,
         setShowEnglishSubtitles,
+        deepLinkExerciseId,
+        setDeepLinkExerciseId,
+        openFromQrLink,
         registerPatient,
         updatePatientPlanItem,
         updateExerciseTemplate,

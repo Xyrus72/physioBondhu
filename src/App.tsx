@@ -1,82 +1,55 @@
 import React from 'react';
-import { Home, ShieldAlert, Stethoscope, UserCheck } from 'lucide-react';
+import { LogOut, Stethoscope, UserCheck } from 'lucide-react';
 import { AuthPortal } from './components/AuthPortal';
 import { PatientPanel } from './components/PatientPanel';
 import { TherapistDashboard } from './components/TherapistDashboard';
 import { PhysioProvider, usePhysio } from './context/PhysioContext';
 
 const GlobalTopBar: React.FC = () => {
-  const { role, setRole, activePatient, safetyReports } = usePhysio();
+  const { role, setRole, activePatient, therapist } = usePhysio();
 
   if (role === null) return null;
 
-  const openSafetyCount = safetyReports.filter((r) => r.status === 'open').length;
-
   return (
-    <div className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
+    <div className="print:hidden sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
       <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
-        {/* Brand + Back to Portal */}
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            onClick={() => setRole(null)}
-            className="flex items-center gap-2 text-left group cursor-pointer"
-            title="Return to Login Portal"
-          >
-            <div className="w-8 h-8 rounded-xl bg-teal-700 group-hover:bg-teal-800 text-white flex items-center justify-center font-extrabold text-xs shadow-xs transition">
-              PB
-            </div>
-            <div className="hidden sm:block">
-              <span className="font-extrabold text-slate-900 text-sm block leading-none">
-                PhysioBondhu
-              </span>
-              <span className="text-[11px] text-teal-700 font-bangla font-semibold">
-                ফিজিওবন্ধু
-              </span>
-            </div>
-          </button>
-
-          <button
-            onClick={() => setRole(null)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer transition"
-          >
-            <Home className="w-3.5 h-3.5" />
-            <span className="hidden xs:inline">Portal</span>
-          </button>
+        {/* Brand */}
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-teal-700 text-white flex items-center justify-center font-extrabold text-xs shadow-xs">
+            PB
+          </div>
+          <div>
+            <span className="font-extrabold text-slate-900 text-sm block leading-none">
+              PhysioBondhu
+            </span>
+            <span className="text-[11px] text-teal-700 font-bangla font-semibold">
+              ফিজিওবন্ধু
+            </span>
+          </div>
         </div>
 
-        {/* Center/Right Panel Switcher */}
-        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
-          <button
-            onClick={() => setRole('patient')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-              role === 'patient'
-                ? 'bg-teal-700 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <UserCheck className="w-3.5 h-3.5" />
-            <span>Patient</span>
-            <span className="hidden md:inline font-normal opacity-80">
-              ({activePatient.id})
+        {/* Active Panel Indicator + Exit to Portal */}
+        <div className="flex items-center gap-2.5">
+          {role === 'patient' ? (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-xs font-bold">
+              <UserCheck className="w-3.5 h-3.5" />
+              <span className="font-bangla">{activePatient.nameBn}</span>
+              <span className="font-mono text-[11px] opacity-75">({activePatient.id})</span>
             </span>
-          </button>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900 text-white text-xs font-bold">
+              <Stethoscope className="w-3.5 h-3.5 text-teal-400" />
+              <span className="hidden sm:inline">{therapist.name}</span>
+              <span className="sm:hidden">Therapist</span>
+            </span>
+          )}
 
           <button
-            onClick={() => setRole('therapist')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-              role === 'therapist'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+            onClick={() => setRole(null)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer transition"
           >
-            <Stethoscope className="w-3.5 h-3.5" />
-            <span>Therapist</span>
-            {openSafetyCount > 0 && (
-              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full bg-red-500 text-white text-[10px] font-extrabold">
-                <ShieldAlert className="w-2.5 h-2.5" />
-                {openSafetyCount}
-              </span>
-            )}
+            <LogOut className="w-3.5 h-3.5" />
+            <span className="font-bangla">{role === 'patient' ? 'লগআউট (Portal)' : 'Logout'}</span>
           </button>
         </div>
       </div>

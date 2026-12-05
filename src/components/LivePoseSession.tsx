@@ -139,6 +139,7 @@ export const LivePoseSession: React.FC<Props> = ({
 
   // Post-session check-in
   const [sessionSaved, setSessionSaved] = useState(false);
+  const [preSessionPain, setPreSessionPain] = useState<number>(0);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -1053,8 +1054,46 @@ export const LivePoseSession: React.FC<Props> = ({
           {safetyState === 'READY' && (
             <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4 shadow-sm">
               <h3 className="font-bold text-slate-900 font-bangla text-lg">
-                ধাপ ১: স্মার্ট ক্যামেরা পজিশনিং
+                ধাপ ১: আজকের অবস্থা ও ক্যামেরা পজিশনিং
               </h3>
+
+              {/* Pre-session Comfort Check-in */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                <p className="text-xs font-bold text-slate-700 font-bangla">
+                  শুরুর আগে: এখন আপনার হাঁটুতে কেমন ব্যথা অনুভব করছেন?
+                </p>
+                <div className="grid grid-cols-4 gap-1.5 text-[11px] font-bangla font-bold">
+                  {[
+                    { val: 0, label: '০ নেই', cls: 'emerald' },
+                    { val: 2, label: '২ হালকা', cls: 'teal' },
+                    { val: 5, label: '৫ মাঝারি', cls: 'amber' },
+                    { val: 8, label: '৮ তীব্র', cls: 'red' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.val}
+                      type="button"
+                      onClick={() => setPreSessionPain(opt.val)}
+                      className={`py-2 px-1.5 rounded-xl border cursor-pointer transition ${
+                        preSessionPain === opt.val
+                          ? opt.cls === 'red'
+                            ? 'bg-red-600 text-white border-red-600'
+                            : opt.cls === 'amber'
+                            ? 'bg-amber-500 text-white border-amber-500'
+                            : 'bg-teal-700 text-white border-teal-700'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                {preSessionPain >= 7 && (
+                  <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-900 font-bangla">
+                    তীব্র ব্যথা থাকলে আজ ব্যায়াম শুরু করবেন না। অনুগ্রহ করে বিশ্রাম নিন এবং আপনার ফিজিওথেরাপিস্ট ({activePatient.assignedTherapistName})-কে জানান।
+                  </div>
+                )}
+              </div>
+
               <p className="text-sm text-slate-600 font-bangla">{template.cameraGuideBn}</p>
               {caregiverMode && (
                 <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900 font-bangla">
@@ -1063,9 +1102,16 @@ export const LivePoseSession: React.FC<Props> = ({
               )}
               <button
                 onClick={handleStartCameraCheck}
-                className="w-full py-4 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-base shadow-md cursor-pointer transition"
+                disabled={preSessionPain >= 7}
+                className={`w-full py-4 rounded-2xl font-bold text-base transition ${
+                  preSessionPain >= 7
+                    ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                    : 'bg-teal-700 hover:bg-teal-800 text-white shadow-md cursor-pointer'
+                }`}
               >
-                ক্যামেরা যাচাই শুরু করুন (Camera Check)
+                {preSessionPain >= 7
+                  ? 'তীব্র ব্যথার কারণে ব্যায়াম স্থগিত (বিশ্রাম নিন)'
+                  : 'ক্যামেরা যাচাই শুরু করুন (Camera Check)'}
               </button>
             </div>
           )}

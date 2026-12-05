@@ -8,6 +8,7 @@ import {
   Dumbbell,
   History,
   LayoutDashboard,
+  QrCode,
   RotateCcw,
   Search,
   ShieldAlert,
@@ -19,6 +20,7 @@ import {
 import { usePhysio } from '../context/PhysioContext';
 import { ExerciseTemplate } from '../types/physio';
 import { ExerciseDemoSvg } from './ExerciseDemoSvg';
+import { PrintableQrCard } from './PrintableQrCard';
 
 type DashboardSection =
   | 'overview'
@@ -28,7 +30,8 @@ type DashboardSection =
   | 'history'
   | 'safety'
   | 'technical'
-  | 'followup';
+  | 'followup'
+  | 'qrcard';
 
 const NAV_ITEMS: { id: DashboardSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'overview', label: '1. Overview', icon: LayoutDashboard },
@@ -39,6 +42,7 @@ const NAV_ITEMS: { id: DashboardSection; label: string; icon: React.ComponentTyp
   { id: 'safety', label: '6. Patient Safety Reports', icon: ShieldAlert },
   { id: 'technical', label: '7. Technical Monitoring', icon: CameraOff },
   { id: 'followup', label: '8. Follow-up Prioritization', icon: BellRing },
+  { id: 'qrcard', label: '9. Printable QR Cards', icon: QrCode },
 ];
 
 export const TherapistDashboard: React.FC = () => {
@@ -54,8 +58,6 @@ export const TherapistDashboard: React.FC = () => {
     updateExerciseTemplate,
     resolveSafetyReport,
     markSessionReviewed,
-    setActivePatientId,
-    setRole,
     resetDemoData,
   } = usePhysio();
 
@@ -165,7 +167,7 @@ export const TherapistDashboard: React.FC = () => {
   return (
     <div className="min-h-[calc(100vh-3.5rem)] flex flex-col lg:flex-row bg-slate-50">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-72 lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] bg-slate-900 text-slate-200 flex-col justify-between shrink-0 overflow-y-auto">
+      <aside className="print:hidden hidden lg:flex lg:w-72 lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] bg-slate-900 text-slate-200 flex-col justify-between shrink-0 overflow-y-auto">
         <div>
           <div className="p-5 border-b border-slate-800">
             <div className="flex items-center justify-between">
@@ -213,14 +215,8 @@ export const TherapistDashboard: React.FC = () => {
 
         <div className="p-4 border-t border-slate-800 space-y-2">
           <button
-            onClick={() => setRole('patient')}
-            className="w-full py-2.5 px-3 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 text-teal-300 text-xs font-bold border border-teal-500/30 cursor-pointer"
-          >
-            Switch to Patient Panel →
-          </button>
-          <button
             onClick={resetDemoData}
-            className="w-full py-2 px-3 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full py-2.5 px-3 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer border border-slate-700"
           >
             <RotateCcw className="w-3.5 h-3.5" /> Reset Local Demo Data
           </button>
@@ -228,9 +224,9 @@ export const TherapistDashboard: React.FC = () => {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 p-4 sm:p-5 lg:p-8 max-w-7xl w-full space-y-5">
+      <main className="flex-1 p-4 sm:p-5 lg:p-8 max-w-7xl w-full space-y-5 print:p-0">
         {/* Mobile Section Switcher */}
-        <div className="lg:hidden flex gap-1.5 overflow-x-auto pb-1">
+        <div className="print:hidden lg:hidden flex gap-1.5 overflow-x-auto pb-1">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
             const active = section === id;
             return (
@@ -255,7 +251,7 @@ export const TherapistDashboard: React.FC = () => {
           })}
         </div>
         {/* Top Clinical Governance Notice */}
-        <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-xs">
+        <div className="print:hidden bg-white border border-slate-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-xs">
           <div className="flex items-center gap-2 text-xs text-slate-600">
             <Stethoscope className="w-4 h-4 text-teal-700" />
             <span>
@@ -516,12 +512,13 @@ export const TherapistDashboard: React.FC = () => {
                     </button>
                     <button
                       onClick={() => {
-                        setActivePatientId(p.id);
-                        setRole('patient');
+                        setSelectedPatientId(p.id);
+                        setSection('qrcard');
                       }}
-                      className="py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold cursor-pointer"
+                      className="py-2 px-3 rounded-xl border border-teal-200 bg-white hover:bg-teal-50 text-teal-800 text-xs font-bold cursor-pointer inline-flex items-center gap-1"
+                      title="Print QR Card"
                     >
-                      Open App
+                      <QrCode className="w-3.5 h-3.5" /> Print QR
                     </button>
                   </div>
                 </div>
@@ -1155,6 +1152,10 @@ export const TherapistDashboard: React.FC = () => {
               ))}
             </div>
           </div>
+        )}
+        {/* 9. PRINTABLE QR EXERCISE CARDS */}
+        {section === 'qrcard' && (
+          <PrintableQrCard defaultPatientId={selectedPatient.id} />
         )}
       </main>
     </div>

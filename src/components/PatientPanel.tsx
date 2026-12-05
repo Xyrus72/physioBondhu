@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
   ArrowRight,
   Calendar,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   HeartHandshake,
   History,
   Lock,
@@ -38,6 +40,8 @@ export const PatientPanel: React.FC = () => {
     setShowEnglishSubtitles,
     updatePatientConsent,
     deletePatientSessionData,
+    deepLinkExerciseId,
+    setDeepLinkExerciseId,
   } = usePhysio();
 
   const [tab, setTab] = useState<PatientTab>('exercises');
@@ -45,6 +49,21 @@ export const PatientPanel: React.FC = () => {
   const [inLiveSession, setInLiveSession] = useState(false);
   const [demoReplayKey, setDemoReplayKey] = useState(0);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [caregiverChecks, setCaregiverChecks] = useState({
+    chair: false,
+    distance: false,
+    lighting: false,
+  });
+  const [copiedSummary, setCopiedSummary] = useState(false);
+
+  useEffect(() => {
+    if (deepLinkExerciseId) {
+      setTab('exercises');
+      setInLiveSession(false);
+      setSelectedExerciseId(deepLinkExerciseId);
+      setDeepLinkExerciseId(null);
+    }
+  }, [deepLinkExerciseId, setDeepLinkExerciseId]);
 
   const patientSessions = sessions.filter((s) => s.patientId === activePatient.id);
   const completedCount = patientSessions.filter((s) => s.status === 'completed').length;
@@ -148,17 +167,56 @@ export const PatientPanel: React.FC = () => {
           </div>
         </div>
 
-        {/* Caregiver Mode Helper Card */}
+        {/* Caregiver Mode Helper Card with Interactive Checklist */}
         {caregiverMode && (
-          <div className="mt-4 p-3.5 rounded-2xl bg-sky-50 border border-sky-200 flex items-start gap-3">
-            <HeartHandshake className="w-5 h-5 text-sky-700 shrink-0 mt-0.5" />
-            <div className="text-xs text-sky-950 font-bangla space-y-1">
-              <p className="font-bold">
-                কেয়ারগিভার সহায়ক মোড সক্রিয় ({activePatient.caregiverName || 'পরিবারের সদস্য'})
-              </p>
-              <p>
-                ১. রোগীকে আরামদায়ক চেয়ার বা বিছানায় বসান। ২. ফোনটি ৪–৫ ফুট দূরে পাশ থেকে রাখুন। ৩. রোগী ব্যথা অনুভব করলে লাল &ldquo;থামান&rdquo; বাটনে চাপ দিন।
-              </p>
+          <div className="mt-4 p-4 rounded-2xl bg-sky-50 border border-sky-200 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs text-sky-950 font-bangla">
+                <HeartHandshake className="w-5 h-5 text-sky-700 shrink-0" />
+                <span className="font-bold">
+                  কেয়ারগিভার প্রস্তুতি চেকলিস্ট ({activePatient.caregiverName || 'পরিবারের সদস্য'})
+                </span>
+              </div>
+              <button
+                onClick={() =>
+                  speakBanglaCue(
+                    'রোগীকে আরামদায়ক চেয়ার বা বিছানায় বসান। ফোনটি চার থেকে পাঁচ ফুট দূরে পাশ থেকে রাখুন এবং ঘরে পর্যাপ্ত আলো নিশ্চিত করুন।',
+                    false
+                  )
+                }
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold cursor-pointer"
+              >
+                <Volume2 className="w-3.5 h-3.5" /> শুনুন
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-bangla">
+              {[
+                { key: 'chair' as const, label: 'চেয়ার / বিছানা স্থির আছে' },
+                { key: 'distance' as const, label: 'ফোন ৪–৫ ফুট দূরে রাখা' },
+                { key: 'lighting' as const, label: 'ঘরে পর্যাপ্ত আলো আছে' },
+              ].map((item) => (
+                <label
+                  key={item.key}
+                  className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
+                    caregiverChecks[item.key]
+                      ? 'bg-white border-teal-400 text-teal-900 font-bold'
+                      : 'bg-white/60 border-sky-200 text-sky-950'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={caregiverChecks[item.key]}
+                    onChange={(e) =>
+                      setCaregiverChecks((prev) => ({
+                        ...prev,
+                        [item.key]: e.target.checked,
+                      }))
+                    }
+                    className="accent-teal-700 w-4 h-4"
+                  />
+                  <span>{item.label}</span>
+                </label>
+              ))}
             </div>
           </div>
         )}
@@ -444,8 +502,46 @@ export const PatientPanel: React.FC = () => {
             </div>
           </div>
 
-          <div className="bg-sky-50 border border-sky-200 rounded-2xl p-3.5 text-xs text-sky-950 font-bangla">
-            <strong>গুরুত্বপূর্ণ তথ্য:</strong> এখানে আপনার ব্যায়ামে অংশগ্রহণের পরিসংখ্যান দেখানো হয়েছে। এটি সরাসরি ক্লিনিক্যাল সুস্থতার প্রমাণ নয়—চূড়ান্ত মূল্যায়ন আপনার ফিজিওথেরাপিস্ট করবেন।
+          <div className="bg-sky-50 border border-sky-200 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-sky-950 font-bangla">
+            <span>
+              <strong>গুরুত্বপূর্ণ তথ্য:</strong> এখানে আপনার ব্যায়ামে অংশগ্রহণের পরিসংখ্যান দেখানো হয়েছে। এটি সরাসরি ক্লিনিক্যাল সুস্থতার প্রমাণ নয়—চূড়ান্ত মূল্যায়ন আপনার ফিজিওথেরাপিস্ট করবেন।
+            </span>
+            <button
+              onClick={async () => {
+                const summary = [
+                  `PhysioBondhu Progress Update`,
+                  `Patient: ${activePatient.name} (${activePatient.id})`,
+                  `Therapist: ${activePatient.assignedTherapistName}`,
+                  `Completed Sessions: ${completedCount} | Total Reps: ${totalReps}`,
+                  `Safety Hold: ${activePatient.safetyHoldActive ? 'YES (Needs review)' : 'No'}`,
+                  `Recent: ${patientSessions
+                    .slice(0, 3)
+                    .map(
+                      (s) =>
+                        `${s.exerciseNameEn} (${s.completedReps}/${s.prescribedReps} reps - ${s.status})`
+                    )
+                    .join('; ')}`,
+                ].join('\n');
+                try {
+                  await navigator.clipboard.writeText(summary);
+                  setCopiedSummary(true);
+                  setTimeout(() => setCopiedSummary(false), 2500);
+                } catch {
+                  // ignore clipboard failure
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold cursor-pointer shrink-0"
+            >
+              {copiedSummary ? (
+                <>
+                  <Check className="w-3.5 h-3.5" /> কপি হয়েছে (WhatsApp-এ পেস্ট করুন)
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" /> থেরাপিস্টকে পাঠাতে সামারি কপি করুন
+                </>
+              )}
+            </button>
           </div>
 
           <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
