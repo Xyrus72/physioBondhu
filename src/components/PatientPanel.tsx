@@ -11,6 +11,7 @@ import {
   HeartHandshake,
   History,
   Lock,
+  Mic,
   Play,
   ShieldCheck,
   Trash2,
@@ -307,6 +308,20 @@ export const PatientPanel: React.FC = () => {
           <ShieldCheck className="w-4 h-4" />
           <span className="font-bangla">{bn ? 'নিরাপত্তা ও সম্মতি' : 'Privacy & Consent'}</span>
         </button>
+      </div>
+
+      {/* Centered Mic Button in the Middle of the Patient Panel (UI Placeholder) */}
+      <div className="flex flex-col items-center justify-center py-2">
+        <button
+          type="button"
+          aria-label={bn ? 'মাইক্রোফোন বাটন' : 'Microphone button'}
+          className="w-16 h-16 rounded-full bg-teal-700 hover:bg-teal-800 text-white shadow-lg ring-4 ring-teal-500/25 flex items-center justify-center cursor-pointer transition transform hover:scale-105"
+        >
+          <Mic className="w-7 h-7" />
+        </button>
+        <span className="text-xs font-bold text-slate-500 font-bangla mt-2">
+          {bn ? 'মাইক্রোফোন' : 'Mic'}
+        </span>
       </div>
 
       {/* Tab 1: Exercises List OR Demonstration View */}
